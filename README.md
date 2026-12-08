@@ -1,17 +1,53 @@
-# lumi_ledger
+# 琉璃账本 (LumiLedger)
 
-A new Flutter project.
+基于 **Flutter + Liquid Glass（动态磨砂液态玻璃）** 打造的极简高质感安卓个人记账应用，内置 OpenAI 兼容协议 AI 记账/改账助手，并为二期云端同步与远程 MCP Server（支持接入 DSH Go、Dot 等外部 Agent）预留了完整数据结构与工具协议。
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 核心特性（一期完整版）
 
-A few resources to get you started if this is your first Flutter project:
+### 1. Liquid Glass 视觉体系与手势体验
+- **动态环境背景**：随当前消费票据卡片主题色柔和渐变，搭配 `BackdropGroup` 批处理与 GPU 液态玻璃折射/高光质感。
+- **底部 3 Tab 悬浮玻璃胶囊导航**：`概览` · `日历` · `钱包`（精简克制，无冗余报告 Tab）。
+- **票据美学**：还原半圆撕口票据卡、虚线撕裂线与斜纹填充条；内置可扩展 `TicketCardTheme` 注册表，后续可直接替换自定义卡面图案。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 2. 三大主界面 + 顶部检索 + 全屏透明玻璃 AI 浮层
+- **概览页（首界面）**：
+  - 顶部左上角为**检索**按钮，右上角为 **AI 助手** 与 **`+` 手动记账**入口。
+  - **扇形票据堆 × 周分界时间刻度尺**双向联动：拖动或轻点刻度尺切至对应日期，刻度尺以加长刻线标出每周一分界并带有触觉反馈。
+  - 下方磨砂玻璃汇总面板与选中日期联动：第一行整行大卡展示**当日饮食支出**（支持在设置中自由指定哪些分类计入饮食），第二行并排展示**当日总支出**与**当日其他支出**。
+- **日历页**：
+  - 冷静雾灰渐变氛围，支持月度切换与右上角 **`年`** 全年 12 个月对比视图切换。
+  - 网格日历以**热力深浅 + 当日总支出**呈现每日花费，点击单日可快速筛选定位，下方可顺滑浏览全月每一笔票据明细。
+- **钱包页**：
+  - 汇总剩余总余额，展示微信零钱、支付宝、储蓄卡、现金等渐变玻璃资金卡（支持余额校准与互转）。
+  - **灵活目标存款**：支持「按总余额自动计算」「绑定单个账户」「独立存钱罐（手动存入）」三种模式。
+- **全屏透明磨砂玻璃 AI 记账助手**：
+  - 三个主页面右上角均可唤起，浮层半透明透出底层主界面，底部为透明玻璃输入框，支持**文字对话 + 上传支付截图/小票识图**。
+  - **安全可控的确认机制**：AI 查账/统计自动执行，所有新增、修改、删除账单或储蓄变更都会先生成交互式票据确认卡，轻点「确认执行」后才会落库并实时刷新界面。
+  - 兼容 DeepSeek、OpenAI、Gemini OpenAI 兼容接口、硅基流动及任意中转站（手机端几乎零性能要求）。
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+---
+
+## 快速使用（安装与 AI 配置）
+
+1. 前往本仓库 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases) 下载最新 `LumiLedger-v1.0.0.apk` 安装到 Android 手机（`minSdk 24`，Android 7.0+ 均支持）。
+2. 首次打开已预置近 30 天演示账单与账户，可直接体验扇形卡片、周刻度尺与日历热力图；在 **钱包 → 右上角 ⚙ 设置** 中可「一键清空演示数据」（会保留你手动记录的数据）。
+3. 在 **设置 → 内置 AI 接口** 中填入你的 `Base URL`、`API Key` 与 `Model`（可点击预设一键填充），点「测试连接」通过即可对话记账。
+
+---
+
+## 本地构建与测试
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+---
+
+## 二期规划（预留扩展）
+- 基于本地 SQLite 已预留的 `id (UUID)`、`updatedAt`、`deletedAt`、`syncStatus`、`currency` 字段，接入轻量云端同步服务。
+- 暴露标准 **远程 MCP Server（Streamable HTTP / SSE）**，复用当前 `LedgerToolExecutor` 工具协议，直接让 **DSH Go**、**Dot**、**Muse** 等外部 Agent 远程记账、改账单与查余额。
