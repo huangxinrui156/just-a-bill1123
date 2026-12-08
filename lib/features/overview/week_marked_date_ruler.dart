@@ -1,0 +1,118 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+DateTime _day(DateTime d, [int offset = 0]) => DateTime(d.year, d.month, d.day + offset);
+int _distance(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day)
+    .difference(DateTime.utc(b.year, b.month, b.day)).inDays;
+
+class WeekMarkedDateRuler extends StatefulWidget {
+  const WeekMarkedDateRuler({super.key, required this.selectedDate,
+    required this.onDateSelected, this.expenseDates = const {}});
+  final DateTime selectedDate;
+  final ValueChanged<DateTime> onDateSelected;
+  final Set<DateTime> expenseDates;
+  @override
+  State<WeekMarkedDateRuler> createState() => _RulerState();
+}
+
+class _RulerState extends State<WeekMarkedDateRuler> {
+  static const extent = 46.0;
+  late DateTime start;
+  late ScrollController controller;
+  late int center;
+  int? target;
+  int revision = 0;
+  @override
+  void initState() {
+    super.initState();
+    start = _day(DateTime.now(), -75);
+    _ensureRange();
+    center = _distance(widget.selectedDate, start);
+    controller = ScrollController(initialScrollOffset: center * extent)..addListener(_track);
+  }
+  void _ensureRange() {
+    final index = _distance(widget.selectedDate, start);
+    if (index < 0 || index >= 90) start = _day(widget.selectedDate, -75);
+  }
+  @override
+  void didUpdateWidget(WeekMarkedDateRuler oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_distance(widget.selectedDate, oldWidget.selectedDate) == 0) return;
+    _ensureRange();
+    final index = _distance(widget.selectedDate, start);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && index == _distance(widget.selectedDate, start)) _snap(index);
+    });
+  }
+  void _track() {
+    final index = (controller.offset / extent).round().clamp(0, 89).toInt();
+    if (index == center) return;
+    final before = _day(start, center);
+    final after = _day(start, index);
+    if (_day(before, 1 - before.weekday) != _day(after, 1 - after.weekday)) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+    setState(() => center = index);
+  }
+  Future<void> _snap(int index) async {
+    if (!controller.hasClients || target == index) return;
+    final token = ++revision;
+    target = index;
+    if ((controller.offset - index * extent).abs() > .1) {
+      await controller.animateTo(index * extent, duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic);
+    }
+    if (!mounted || token != revision) return;
+    target = null;
+    final date = _day(start, index);
+    if (_distance(widget.selectedDate, date) != 0) widget.onDateSelected(date);
+  }
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 68, child: LayoutBuilder(
+    builder: (context, bounds) => Stack(alignment: Alignment.topCenter, children: [
+      NotificationListener<ScrollNotification>(onNotification: (n) {
+        if (n is ScrollStartNotification && n.dragDetails != null) {
+          revision++;
+          target = null;
+        }
+        if (n is ScrollEndNotification && target == null) {
+          final token = revision;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && token == revision) _snap(center);
+          });
+        }
+        return false;
+      }, child: ListView.builder(controller: controller, scrollDirection: Axis.horizontal,
+        itemExtent: extent, itemCount: 90, padding: EdgeInsets.symmetric(horizontal: (bounds.maxWidth - extent) / 2),
+        itemBuilder: (context, i) {
+          final d = _day(start, i);
+          final monday = d.weekday == DateTime.monday;
+          return Semantics(button: true, selected: i == center,
+            label: '${d.month}月${d.day}日 ${monday ? "周一" : ""}',
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _snap(i),
+              child: Column(children: [
+                SizedBox(height: 16, child: monday ? FittedBox(child: Text('周一 ${d.month}/${d.day}',
+                  style: const TextStyle(color: Colors.white, fontSize: 10))) : null),
+                SizedBox(height: 17, child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (int tick = 0; tick < 5; tick++) Container(
+                      width: tick == 2 && monday ? 2.5 : 1,
+                      height: tick == 2 ? (monday ? 17 : 11) : 5,
+                      color: tick == 2 ? Colors.white : Colors.white38),
+                  ])),
+                Text('${d.day}', style: TextStyle(fontSize: 12, color: i == center ? Colors.white : Colors.white70,
+                  fontWeight: i == center ? FontWeight.bold : FontWeight.normal)),
+                if (widget.expenseDates.contains(d)) const DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                  child: SizedBox.square(dimension: 4)),
+              ])));
+        })),
+      const Positioned(top: 13, child: IgnorePointer(child: ColoredBox(
+        color: Color(0xFFD94336), child: SizedBox(width: 2, height: 21)))),
+    ])));
+}
