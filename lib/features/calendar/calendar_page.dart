@@ -385,11 +385,12 @@ class _MonthHeatmapCard extends StatelessWidget {
               final isSelected = selectedDay == day;
               final bgColor = spent > 0
                   ? Color.lerp(
-                      const Color(0x88FFFFFF),
-                      const Color(0xD8E08A5F),
-                      0.18 + intensity * 0.65,
+                      const Color(0x98FFFFFF),
+                      const Color(0xE8CF6B42),
+                      0.14 + intensity * 0.72,
                     )!
-                  : const Color(0x66FFFFFF);
+                  : const Color(0x72FFFFFF);
+              final lightText = intensity > 0.78;
 
               return InkWell(
                 borderRadius: BorderRadius.circular(11),
@@ -413,7 +414,7 @@ class _MonthHeatmapCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: isToday || isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: intensity > 0.68 ? Colors.white : lumiInk,
+                          color: lightText ? Colors.white : lumiInk,
                         ),
                       ),
                       if (spent > 0) ...[
@@ -427,9 +428,9 @@ class _MonthHeatmapCard extends StatelessWidget {
                               fontSize: 9.5,
                               fontFeatures: lumiFigures,
                               fontWeight: FontWeight.w600,
-                              color: intensity > 0.68
-                                  ? Colors.white.withValues(alpha: .92)
-                                  : const Color(0xFF4F4B48),
+                              color: lightText
+                                  ? Colors.white.withValues(alpha: .94)
+                                  : const Color(0xFF3E3A37),
                             ),
                           ),
                         ),

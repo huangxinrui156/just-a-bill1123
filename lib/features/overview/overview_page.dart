@@ -60,7 +60,7 @@ class _OverviewPageState extends State<OverviewPage> {
           SliverToBoxAdapter(child: WeekMarkedDateRuler(selectedDate: date,
             expenseDates: {for (final t in ledger.transactions) if (t.type == TransactionType.expense)
               DateUtils.dateOnly(t.occurredAt)}, onDateSelected: ledger.selectDate)),
-          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
+          SliverFillRemaining(hasScrollBody: false, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
             child: DailySummaryGlassSheet(onAdd: add, onFood: () {
               if (food == null) {
                 ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('当日暂无饮食支出')));

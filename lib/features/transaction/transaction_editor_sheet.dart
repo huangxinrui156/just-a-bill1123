@@ -131,10 +131,12 @@ class _EditorState extends State<TransactionEditorSheet> {
     final accounts = context.watch<LedgerProvider>().accounts;
     final currency = widget.existing?.currency ?? 'CNY';
     return Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: FractionallySizedBox(heightFactor: .92, child: LumiGlassSurface(radius: 28,
+      child: ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .88),
+        child: LumiGlassSurface(radius: 28,
         tint: const Color(0xEBFAF6F1), child: SafeArea(top: false,
-          child: Column(children: [
-            Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 12), children: [
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [Expanded(child: Text(widget.existing == null ? '记一笔' : '编辑交易',
                 style: Theme.of(context).textTheme.titleLarge)),
                 IconButton(tooltip: '关闭', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
@@ -151,6 +153,9 @@ class _EditorState extends State<TransactionEditorSheet> {
                   onPressed: () => amount.text = n.toString())]),
               _choices(type == TransactionType.transfer ? '转出账户' : '账户', [
                 for (final a in accounts) ChoiceChip(label: Text(a.name), selected: a.id == account,
+                  showCheckmark: false,
+                  selectedColor: lumiAccent.withValues(alpha: .16),
+                  side: BorderSide(color: a.id == account ? lumiAccent : Colors.black12),
                   onSelected: (_) => setState(() {
                     account = a.id;
                     if (destination == account) destination = null;
@@ -158,11 +163,18 @@ class _EditorState extends State<TransactionEditorSheet> {
               if (type == TransactionType.transfer)
                 _choices('转入账户', [for (final a in accounts.where((a) => a.id != account))
                   ChoiceChip(label: Text(a.name), selected: a.id == destination,
+                    showCheckmark: false,
+                    selectedColor: lumiAccent.withValues(alpha: .16),
+                    side: BorderSide(color: a.id == destination ? lumiAccent : Colors.black12),
                     onSelected: (_) => setState(() => destination = a.id))])
               else
                 _choices('分类', [for (final c in categories) ChoiceChip(
-                  avatar: Icon(lumiIconForKey(c.iconKey), size: 17),
+                  avatar: Icon(lumiIconForKey(c.iconKey), size: 17,
+                    color: c.id == category ? lumiAccent : lumiInk),
                   label: Text(c.isFood ? '${c.name} · 饮食' : c.name), selected: c.id == category,
+                  showCheckmark: false,
+                  selectedColor: lumiAccent.withValues(alpha: .16),
+                  side: BorderSide(color: c.id == category ? lumiAccent : Colors.black12),
                   onSelected: (_) => setState(() => category = c.id))]),
               Wrap(spacing: 8, children: [
                 ActionChip(avatar: const Icon(Icons.calendar_today, size: 16),
@@ -171,7 +183,7 @@ class _EditorState extends State<TransactionEditorSheet> {
                   label: Text(TimeOfDay.fromDateTime(date).format(context)), onPressed: _pickTime)]),
               TextField(controller: merchant, decoration: const InputDecoration(labelText: '商户名称')),
               TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: '备注')),
-            ])),
+            ]))),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
               child: Column(

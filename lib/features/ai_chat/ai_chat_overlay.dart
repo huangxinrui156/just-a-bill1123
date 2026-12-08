@@ -122,21 +122,24 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
         fit: StackFit.expand,
         children: [
           BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
             child: DecoratedBox(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    const Color(0x461F2530),
-                    const Color(0x36F3F6FB),
-                    const Color(0x52E7EDF6),
+                    Color(0x92EAEEF5),
+                    Color(0xA6F5F7FB),
+                    Color(0xBAEDF2F9),
                   ],
                 ),
               ),
               child: SafeArea(
-                child: Column(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    child: Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -175,7 +178,8 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: missingKey ? const Color(0xFFC24C37) : const Color(0xFF5D6570),
+                                        color: missingKey ? const Color(0xFFB33925) : const Color(0xFF4F5762),
+                                        fontWeight: missingKey ? FontWeight.w600 : FontWeight.w400,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -229,7 +233,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                               children: [
                                 LumiGlassSurface(
                                   radius: 26,
-                                  tint: const Color(0x64FFFFFF),
+                                  tint: const Color(0xC2FFFFFF),
                                   padding: const EdgeInsets.all(20),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,7 +334,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                             ),
                           LumiGlassSurface(
                             radius: 28,
-                            tint: const Color(0x74FFFFFF),
+                            tint: const Color(0xC8FFFFFF),
                             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                             child: Row(
                               children: [
@@ -382,6 +386,8 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                 ),
               ),
             ),
+          ),
+          ),
           ),
         ],
       ),

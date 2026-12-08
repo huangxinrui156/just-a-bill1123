@@ -22,6 +22,7 @@ class _RulerState extends State<WeekMarkedDateRuler> {
   late int center;
   int? target;
   int revision = 0;
+  bool _programmatic = false;
   @override
   void initState() {
     super.initState();
@@ -57,17 +58,23 @@ class _RulerState extends State<WeekMarkedDateRuler> {
     setState(() => center = index);
   }
   Future<void> _snap(int index) async {
-    if (!controller.hasClients || target == index) return;
+    if (!controller.hasClients) return;
     final token = ++revision;
     target = index;
+    final date = _day(start, index);
+    if (center != index) setState(() => center = index);
+    if (_distance(widget.selectedDate, date) != 0) widget.onDateSelected(date);
     if ((controller.offset - index * extent).abs() > .1) {
-      await controller.animateTo(index * extent, duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic);
+      _programmatic = true;
+      try {
+        await controller.animateTo(index * extent, duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic);
+      } finally {
+        _programmatic = false;
+      }
     }
     if (!mounted || token != revision) return;
     target = null;
-    final date = _day(start, index);
-    if (_distance(widget.selectedDate, date) != 0) widget.onDateSelected(date);
   }
   @override
   void dispose() { controller.dispose(); super.dispose(); }
@@ -80,7 +87,7 @@ class _RulerState extends State<WeekMarkedDateRuler> {
           revision++;
           target = null;
         }
-        if (n is ScrollEndNotification && target == null) {
+        if (n is ScrollEndNotification && !_programmatic && target == null) {
           final token = revision;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && token == revision) _snap(center);
@@ -96,8 +103,9 @@ class _RulerState extends State<WeekMarkedDateRuler> {
             label: '${d.month}月${d.day}日 ${monday ? "周一" : ""}',
             child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _snap(i),
               child: Column(children: [
-                SizedBox(height: 16, child: monday ? FittedBox(child: Text('周一 ${d.month}/${d.day}',
-                  style: const TextStyle(color: Colors.white, fontSize: 10))) : null),
+                SizedBox(height: 16, child: monday ? OverflowBox(maxWidth: 72, child: Text('周一 ${d.month}/${d.day}',
+                  maxLines: 1, softWrap: false,
+                  style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w600))) : null),
                 SizedBox(height: 17, child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround,
                   crossAxisAlignment: CrossAxisAlignment.end, children: [
                     for (int tick = 0; tick < 5; tick++) Container(

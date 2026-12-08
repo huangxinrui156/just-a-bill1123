@@ -67,9 +67,9 @@ class WalletPage extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: LumiGlassSurface(
-                        radius: 28,
+                        radius: 26,
                         tint: const Color(0x8AFFFFFF),
-                        padding: const EdgeInsets.all(18),
+                        padding: const EdgeInsets.all(15),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -150,7 +150,7 @@ class WalletPage extends StatelessWidget {
                         crossAxisCount: 2,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: 1.32,
+                        childAspectRatio: 1.44,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
