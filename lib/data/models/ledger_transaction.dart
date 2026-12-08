@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'summaries.dart';
 
 enum TransactionType { expense, income, transfer }
 
@@ -63,13 +64,13 @@ class LedgerTransaction {
     'categoryId': categoryId,
     'accountId': accountId,
     'toAccountId': toAccountId,
-    'occurredAt': occurredAt.toIso8601String(),
+    'occurredAt': formatIsoWithTimeZone(occurredAt),
     'merchant': merchant,
     'note': note,
     'source': source,
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'deletedAt': deletedAt?.toIso8601String(),
+    'createdAt': formatIsoWithTimeZone(createdAt),
+    'updatedAt': formatIsoWithTimeZone(updatedAt),
+    'deletedAt': deletedAt == null ? null : formatIsoWithTimeZone(deletedAt!),
     'syncStatus': syncStatus,
   };
 

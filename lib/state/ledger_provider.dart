@@ -1,17 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/models/models.dart';
 import '../data/repositories/ledger_repository.dart';
 import '../data/repositories/ledger_snapshot.dart';
+import '../data/sync/cloud_sync_service.dart';
 
 class LedgerProvider extends ChangeNotifier {
-  LedgerProvider(this.repository,{DateTime? today}):
-    _selectedDate=ledgerDay(today??DateTime.now()), _calendarMonth=ledgerDay(today??DateTime.now()) {
+  LedgerProvider(this.repository,{DateTime? today, CloudSyncService? syncService}):
+    _selectedDate=ledgerDay(today??DateTime.now()),
+    _calendarMonth=ledgerDay(today??DateTime.now()),
+    _syncService=syncService ?? CloudSyncService(repository.storage),
+    _ownsSyncService=syncService == null {
     _calendarMonth=DateTime(_selectedDate.year,_selectedDate.month);
     _derive();
   }
   final LedgerRepository repository;
+  final CloudSyncService _syncService;
+  final bool _ownsSyncService;
   LedgerSnapshot _data=LedgerSnapshot();
   LedgerSnapshot get snapshot=>_data;
   DateTime _selectedDate,_calendarMonth;
@@ -23,6 +30,21 @@ class LedgerProvider extends ChangeNotifier {
   bool get isLoading=>_busy>0;
   AiSettings _settings=const AiSettings();
   AiSettings get aiSettings=>_settings;
+
+  CloudSyncSettings _cloudSettings=const CloudSyncSettings();
+  CloudSyncSettings get cloudSettings=>_cloudSettings;
+  CloudSyncPhase _syncPhase=CloudSyncPhase.idle;
+  CloudSyncPhase get syncPhase=>_syncPhase;
+  DateTime? _lastSyncedAt;
+  DateTime? get lastSyncedAt=>_lastSyncedAt;
+  String? _lastSyncError;
+  String? get lastSyncError=>_lastSyncError;
+  int _pendingSyncOps=0;
+  int get pendingSyncOpCount=>_pendingSyncOps;
+  List<SyncConflictItem> _syncConflicts=const [];
+  List<SyncConflictItem> get syncConflicts=>_syncConflicts;
+  bool _syncInFlight=false;
+  Timer? _autoSyncTimer;
   List<Account> get accounts=>_data.accounts;
   List<Category> get categories=>_data.categories;
   List<SavingsGoal> get goals=>_data.goals;
@@ -69,16 +91,31 @@ class LedgerProvider extends ChangeNotifier {
     final prefs=await SharedPreferences.getInstance();
     final raw=prefs.getString('lumi_ai_settings');
     if(raw!=null) _settings=AiSettings.fromJson(jsonDecode(raw) as Map<String,dynamic>);
-  });
-  Future<void> reload()=>_write(() async {});
-  Future<void> _write(Future<void> Function() operation) async {
+    final cloudRaw=prefs.getString('lumi_cloud_sync_settings');
+    if(cloudRaw!=null) _cloudSettings=CloudSyncSettings.fromJson(jsonDecode(cloudRaw) as Map<String,dynamic>);
+    _lastSyncedAt=await _syncService.lastSyncedAt();
+    _pendingSyncOps=await _syncService.pendingOpCount();
+    _syncConflicts=List.unmodifiable(await _syncService.loadConflicts());
+  }, triggerSync: false);
+  Future<void> reload()=>_write(() async {}, triggerSync: false);
+  Future<void> _write(Future<void> Function() operation, {bool triggerSync = true}) async {
     _busy++;
     notifyListeners();
     try {
       await operation();
       _data=await repository.snapshot();
+      _pendingSyncOps=await _syncService.pendingOpCount();
       _derive();
     } finally { _busy--; notifyListeners(); }
+    if (triggerSync) _scheduleAutoSync();
+  }
+
+  void _scheduleAutoSync() {
+    if (!_cloudSettings.isReady || !_cloudSettings.autoSync) return;
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(const Duration(milliseconds: 1200), () {
+      syncNow(silent: true);
+    });
   }
 
   Future<void> saveAiSettings(AiSettings settings) async {
@@ -86,6 +123,104 @@ class LedgerProvider extends ChangeNotifier {
     if(!await prefs.setString('lumi_ai_settings',jsonEncode(settings.toJson()))) throw StateError('AI 设置保存失败');
     _settings=settings;
     notifyListeners();
+  }
+
+  Future<void> saveCloudSyncSettings(CloudSyncSettings settings) async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!await prefs.setString('lumi_cloud_sync_settings',jsonEncode(settings.toJson()))) {
+      throw StateError('云同步设置保存失败');
+    }
+    _cloudSettings=settings;
+    if (!settings.enabled) {
+      _autoSyncTimer?.cancel();
+      _syncPhase=CloudSyncPhase.idle;
+      _lastSyncError=null;
+    }
+    notifyListeners();
+  }
+
+  Future<CloudConnectionResult> testCloudConnection(CloudSyncSettings settings) =>
+    _syncService.testConnection(settings);
+
+  Future<CloudSyncOutcome> syncNow({bool silent = false}) async {
+    if (_syncInFlight) {
+      return CloudSyncOutcome(
+        ok: false,
+        serverSeq: 0,
+        syncedAt: DateTime.now(),
+        pendingCount: _pendingSyncOps,
+        message: '正在同步中',
+      );
+    }
+    if (!_cloudSettings.isReady) {
+      return CloudSyncOutcome(
+        ok: false,
+        serverSeq: 0,
+        syncedAt: DateTime.now(),
+        pendingCount: _pendingSyncOps,
+        message: '请先开启云同步并填写地址与密钥',
+      );
+    }
+    _syncInFlight = true;
+    _syncPhase = CloudSyncPhase.syncing;
+    if (!silent) _lastSyncError = null;
+    notifyListeners();
+    try {
+      final outcome = await _syncService.sync(_cloudSettings);
+      _pendingSyncOps = outcome.pendingCount;
+      _syncConflicts = List.unmodifiable(await _syncService.loadConflicts());
+      if (outcome.ok) {
+        _lastSyncedAt = outcome.syncedAt;
+        _lastSyncError = outcome.message;
+        _syncPhase = CloudSyncPhase.success;
+        _data = await repository.snapshot();
+        _derive();
+      } else {
+        _syncPhase = outcome.offline ? CloudSyncPhase.offline : CloudSyncPhase.error;
+        _lastSyncError = outcome.message;
+      }
+      return outcome;
+    } catch (e) {
+      _syncPhase = CloudSyncPhase.error;
+      _lastSyncError = '同步异常：$e';
+      return CloudSyncOutcome(
+        ok: false,
+        serverSeq: 0,
+        syncedAt: DateTime.now(),
+        pendingCount: _pendingSyncOps,
+        message: _lastSyncError,
+      );
+    } finally {
+      _syncInFlight = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> retrySyncConflict(String opId) async {
+    await _syncService.retryConflict(opId);
+    _pendingSyncOps = await _syncService.pendingOpCount();
+    _syncConflicts = List.unmodifiable(await _syncService.loadConflicts());
+    notifyListeners();
+    if (_cloudSettings.isReady) {
+      await syncNow(silent: false);
+    }
+  }
+
+  Future<void> dismissSyncConflict(String opId) async {
+    await _syncService.dismissConflict(opId);
+    _syncConflicts = List.unmodifiable(await _syncService.loadConflicts());
+    if (_syncConflicts.isEmpty && _syncPhase == CloudSyncPhase.error) {
+      _syncPhase = CloudSyncPhase.idle;
+      _lastSyncError = null;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    if (_ownsSyncService) _syncService.dispose();
+    super.dispose();
   }
   Future<void> saveAccount(Account value)=>_write(()=>repository.saveAccount(value));
   Future<void> saveCategory(Category value)=>_write(()=>repository.saveCategory(value));

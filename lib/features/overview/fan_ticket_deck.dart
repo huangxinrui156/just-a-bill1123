@@ -206,7 +206,7 @@ class _FanTicketDeckState extends State<FanTicketDeck> {
     final category = widget.categories[t.categoryId];
     final account = widget.accounts.where((a) => a.id == t.accountId).firstOrNull;
     final title = t.merchant.trim().isEmpty ? category?.name ?? theme.label : t.merchant;
-    final d = t.occurredAt;
+    final d = t.occurredAt.toLocal();
     const time = Duration(milliseconds: 420);
     final symbol = switch (t.type) {
       TransactionType.income => '+¥',
@@ -273,7 +273,11 @@ class _FanTicketDeckState extends State<FanTicketDeck> {
                         style: const TextStyle(fontSize: 12, color: Color(0xFF5A524C)),
                       ),
                       Text(
-                        [category?.name ?? theme.label, if (account != null) account.name].join(' · '),
+                        [
+                          category?.name ?? theme.label,
+                          if (account != null) account.name,
+                          if (t.source == 'mcp') 'MCP',
+                        ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11, color: Color(0xFF7B726B)),

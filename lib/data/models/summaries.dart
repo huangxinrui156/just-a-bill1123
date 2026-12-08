@@ -1,3 +1,14 @@
+/// Format a [DateTime] as an ISO-8601 string that always includes an explicit timezone offset (`Z` or `±HH:MM`).
+String formatIsoWithTimeZone(DateTime value) {
+  if (value.isUtc) return value.toIso8601String();
+  final offset = value.timeZoneOffset;
+  final sign = offset.isNegative ? '-' : '+';
+  final totalMinutes = offset.inMinutes.abs();
+  final hours = (totalMinutes ~/ 60).toString().padLeft(2, '0');
+  final mins = (totalMinutes % 60).toString().padLeft(2, '0');
+  return '${value.toIso8601String()}$sign$hours:$mins';
+}
+
 /// Preserve decimal cents when adding ordinary monetary amounts.
 double addMoney(double left,double right) {
   final a = left * 100, b = right * 100;

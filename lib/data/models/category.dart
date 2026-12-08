@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'summaries.dart';
 
 class Category {
   final String id;
@@ -47,9 +48,9 @@ class Category {
     'themeKey': themeKey,
     'sortOrder': sortOrder,
     'isSystem': isSystem,
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'deletedAt': deletedAt?.toIso8601String(),
+    'createdAt': formatIsoWithTimeZone(createdAt),
+    'updatedAt': formatIsoWithTimeZone(updatedAt),
+    'deletedAt': deletedAt == null ? null : formatIsoWithTimeZone(deletedAt!),
     'syncStatus': syncStatus,
   };
 

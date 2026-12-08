@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'summaries.dart';
 
 enum AccountType { wechat, alipay, bankCard, cash, other }
 
@@ -46,9 +47,9 @@ class Account {
     'iconKey': iconKey,
     'sortOrder': sortOrder,
     'isSeed': isSeed,
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'deletedAt': deletedAt?.toIso8601String(),
+    'createdAt': formatIsoWithTimeZone(createdAt),
+    'updatedAt': formatIsoWithTimeZone(updatedAt),
+    'deletedAt': deletedAt == null ? null : formatIsoWithTimeZone(deletedAt!),
     'syncStatus': syncStatus,
   };
 

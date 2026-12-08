@@ -1,13 +1,28 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import '../models/models.dart';
 import 'ledger_storage.dart';
 
 class SqliteLedgerStorage extends LedgerStorage {
   Database? _db;
+  static const _syncOpsTableSql = '''CREATE TABLE IF NOT EXISTS sync_ops (
+    op_id TEXT PRIMARY KEY NOT NULL,
+    op_type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )''';
+
   @override
   Future<void> init() async {
-    _db ??= await openDatabase(p.join(await getDatabasesPath(),'lumi_ledger.db'),
-      version: 1, onCreate: (db, version) async {
+    _db ??= await openDatabase(
+      p.join(await getDatabasesPath(), 'lumi_ledger.db'),
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(_syncOpsTableSql);
+        }
+      },
+      onCreate: (db, version) async {
         await db.execute('''CREATE TABLE accounts (
           id TEXT PRIMARY KEY NOT NULL,
           name TEXT NOT NULL,
@@ -73,6 +88,7 @@ class SqliteLedgerStorage extends LedgerStorage {
           sync_status TEXT NOT NULL
         )''');
         await db.execute('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        await db.execute(_syncOpsTableSql);
         await db.execute('CREATE INDEX tx_occurred ON transactions(occurred_at)');
         await db.execute('CREATE INDEX tx_deleted ON transactions(deleted_at)');
       });
@@ -110,5 +126,28 @@ class _SqlExecutor extends LedgerStorageExecutor {
   @override
   Future<void> setMeta(String key,String value) async {
     await db.insert('meta',{'key':key,'value':value},conflictAlgorithm:ConflictAlgorithm.replace);
+  }
+  @override
+  Future<void> deleteMeta(String key) async {
+    await db.delete('meta', where: 'key = ?', whereArgs: [key]);
+  }
+  @override
+  Future<void> enqueueSyncOp(SyncOp op) async {
+    await db.insert('sync_ops', op.toDbMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+  @override
+  Future<List<SyncOp>> pendingSyncOps() async {
+    final list = await db.query('sync_ops', orderBy: 'created_at ASC');
+    return list.map(SyncOp.fromDbMap).toList();
+  }
+  @override
+  Future<void> deleteSyncOps(List<String> opIds) async {
+    if (opIds.isEmpty) return;
+    final placeholders = List.filled(opIds.length, '?').join(',');
+    await db.delete('sync_ops', where: 'op_id IN ($placeholders)', whereArgs: opIds);
+  }
+  @override
+  Future<void> clearSyncOps() async {
+    await db.delete('sync_ops');
   }
 }

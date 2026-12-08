@@ -1,0 +1,10 @@
+name = "lumi-ledger-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lumi-ledger-db"
+database_id = "5ae8a334-7a19-456e-80e9-8277b5fe3df3"
+migrations_dir = "migrations"

@@ -31,18 +31,32 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late TextEditingController _baseUrl, _apiKey, _model, _extra;
+  late TextEditingController _cloudUrl, _syncToken, _mcpToken;
+  bool _cloudEnabled = false;
+  bool _autoSync = true;
   bool _obscure = true;
+  bool _obscureCloud = true;
   bool _testing = false;
+  bool _testingCloud = false;
   String? _testStatus;
+  String? _cloudTestStatus;
 
   @override
   void initState() {
     super.initState();
-    final s = context.read<LedgerProvider>().aiSettings;
+    final provider = context.read<LedgerProvider>();
+    final s = provider.aiSettings;
     _baseUrl = TextEditingController(text: s.baseUrl);
     _apiKey = TextEditingController(text: s.apiKey);
     _model = TextEditingController(text: s.model);
     _extra = TextEditingController(text: s.systemPromptExtra);
+
+    final cs = provider.cloudSettings;
+    _cloudEnabled = cs.enabled;
+    _autoSync = cs.autoSync;
+    _cloudUrl = TextEditingController(text: cs.serverUrl);
+    _syncToken = TextEditingController(text: cs.syncToken);
+    _mcpToken = TextEditingController(text: cs.mcpToken);
   }
 
   @override
@@ -51,7 +65,60 @@ class _SettingsPageState extends State<SettingsPage> {
     _apiKey.dispose();
     _model.dispose();
     _extra.dispose();
+    _cloudUrl.dispose();
+    _syncToken.dispose();
+    _mcpToken.dispose();
     super.dispose();
+  }
+
+  CloudSyncSettings _draftCloudSettings() => CloudSyncSettings(
+    enabled: _cloudEnabled,
+    serverUrl: _cloudUrl.text.trim(),
+    syncToken: _syncToken.text.trim(),
+    mcpToken: _mcpToken.text.trim(),
+    autoSync: _autoSync,
+  );
+
+  Future<void> _saveCloud() async {
+    await context.read<LedgerProvider>().saveCloudSyncSettings(_draftCloudSettings());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('云同步与 MCP 配置已保存')));
+    }
+  }
+
+  Future<void> _testCloud() async {
+    if (_testingCloud) return;
+    setState(() {
+      _testingCloud = true;
+      _cloudTestStatus = '正在连接云端...';
+    });
+    final res = await context.read<LedgerProvider>().testCloudConnection(_draftCloudSettings());
+    if (mounted) {
+      setState(() {
+        _testingCloud = false;
+        _cloudTestStatus = res.message;
+      });
+    }
+  }
+
+  Future<void> _syncNow() async {
+    final ledger = context.read<LedgerProvider>();
+    await ledger.saveCloudSyncSettings(_draftCloudSettings());
+    final out = await ledger.syncNow(silent: false);
+    if (mounted) {
+      setState(() {
+        _cloudTestStatus = out.ok
+            ? (out.message ?? '已同步至最新（序列 #${out.serverSeq}）')
+            : (out.message ?? '同步未完成');
+      });
+    }
+  }
+
+  Future<void> _copyText(String value, String label) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已复制$label')));
+    }
   }
 
   AiSettings _draftSettings() => AiSettings(
@@ -416,27 +483,217 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 14),
               LumiGlassSurface(
                 radius: 24,
-                tint: const Color(0x70E7EEF9),
+                tint: const Color(0x88FFFFFF),
                 padding: const EdgeInsets.all(16),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                child: Builder(
+                  builder: (context) {
+                    final draftCloud = _draftCloudSettings();
+                    final phaseLabel = switch (ledger.syncPhase) {
+                      CloudSyncPhase.syncing => '正在同步...',
+                      CloudSyncPhase.success => '已同步',
+                      CloudSyncPhase.offline => '离线暂存 (${ledger.pendingSyncOpCount})',
+                      CloudSyncPhase.error => '同步受阻',
+                      CloudSyncPhase.idle => ledger.pendingSyncOpCount > 0
+                          ? '待同步 (${ledger.pendingSyncOpCount})'
+                          : (_cloudEnabled ? '就绪' : '未启用'),
+                    };
+                    final phaseColor = switch (ledger.syncPhase) {
+                      CloudSyncPhase.success => const Color(0xFF287D57),
+                      CloudSyncPhase.offline => const Color(0xFFAA7324),
+                      CloudSyncPhase.error => const Color(0xFFC24638),
+                      _ => lumiAccent,
+                    };
+                    final lastAt = ledger.lastSyncedAt;
+                    final lastAtText = lastAt == null
+                        ? '尚未同步'
+                        : '${lastAt.month}/${lastAt.day} ${lastAt.hour.toString().padLeft(2, '0')}:${lastAt.minute.toString().padLeft(2, '0')}';
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.hub_outlined, color: lumiAccent, size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          '二期扩展就绪：云端同步 & 远程 MCP',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: lumiInk),
+                        Row(
+                          children: [
+                            const Icon(Icons.hub_outlined, color: lumiAccent, size: 20),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                '云端同步 & 远程 MCP',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: lumiInk),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: phaseColor.withValues(alpha: .14),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                phaseLabel,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: phaseColor),
+                              ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '上次同步：$lastAtText · 待上传变更：${ledger.pendingSyncOpCount} 条',
+                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF5D636B)),
+                        ),
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('开启云端同步'),
+                          subtitle: const Text('离线可正常记账，联网后自动同步（演示数据绝不上传）', style: TextStyle(fontSize: 11)),
+                          value: _cloudEnabled,
+                          onChanged: (v) => setState(() => _cloudEnabled = v),
+                        ),
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('全自动无感同步'),
+                          subtitle: const Text('打开 App、切回前台或记账后自动静默同步', style: TextStyle(fontSize: 11)),
+                          value: _autoSync,
+                          onChanged: (v) => setState(() => _autoSync = v),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _cloudUrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Cloudflare Worker 地址',
+                            hintText: 'https://lumi-ledger-cloud.<你的子域>.workers.dev',
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _syncToken,
+                          obscureText: _obscureCloud,
+                          decoration: InputDecoration(
+                            labelText: '手机同步密钥 (SYNC_TOKEN)',
+                            isDense: true,
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _obscureCloud = !_obscureCloud),
+                              icon: Icon(_obscureCloud ? Icons.visibility : Icons.visibility_off),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _mcpToken,
+                          obscureText: _obscureCloud,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: '外部 AI MCP 密钥 (MCP_TOKEN)',
+                            hintText: '供 DSH Go / Dot / Muse 接入（可留空只用同步）',
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton(onPressed: _saveCloud, child: const Text('保存配置')),
+                            OutlinedButton(
+                              onPressed: _testingCloud ? null : _testCloud,
+                              child: Text(_testingCloud ? '连接中...' : '测试连接'),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: ledger.syncPhase == CloudSyncPhase.syncing ? null : _syncNow,
+                              icon: const Icon(Icons.sync_rounded, size: 17),
+                              label: const Text('立即同步'),
+                            ),
+                          ],
+                        ),
+                        if (_cloudTestStatus != null || ledger.lastSyncError != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _cloudTestStatus ?? ledger.lastSyncError!,
+                            style: const TextStyle(fontSize: 12, color: lumiInk),
+                          ),
+                        ],
+                        if (ledger.syncConflicts.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0x1AC24638),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0x40C24638)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '待处理冲突 (${ledger.syncConflicts.length})',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFA23327),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                for (final conflict in ledger.syncConflicts)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${conflict.opType}：${conflict.error}',
+                                            style: const TextStyle(fontSize: 11.5, color: lumiInk),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => ledger.retrySyncConflict(conflict.opId),
+                                          child: const Text('重试'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => ledger.dismissSyncConflict(conflict.opId),
+                                          child: const Text('忽略'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (draftCloud.canExportMcp) ...[
+                          const Divider(height: 22),
+                          const Text(
+                            '外部 AI（DSH Go / Dot / Muse）接入配置',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: lumiInk),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            '支持 Header 的客户端请复制标准 MCP 配置；仅支持单个网址的手机端 AI 请直接粘贴免 Header 专属地址。',
+                            style: TextStyle(fontSize: 11.5, color: Color(0xFF5D636B), height: 1.4),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _copyText(draftCloud.buildMcpJsonConfig(), '标准 MCP JSON 配置'),
+                                icon: const Icon(Icons.code_rounded, size: 17),
+                                label: const Text('复制标准 MCP 配置'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _copyText(draftCloud.buildMcpDirectUrl(), '免 Header 专属地址'),
+                                icon: const Icon(Icons.link_rounded, size: 17),
+                                label: const Text('复制免 Header 地址'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      '所有账单与账户均已预留 UUID、更新时间与同步状态字段，并与内置 AI 共用统一的工具协议，后续可直接挂载远程 MCP 服务供 DSH Go 等外部 Agent 连接读写。',
-                      style: TextStyle(fontSize: 12.5, color: Color(0xFF4F555E), height: 1.45),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             ],

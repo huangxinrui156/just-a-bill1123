@@ -1,3 +1,4 @@
+import '../models/models.dart';
 import 'ledger_storage.dart';
 
 /// Readers and writers share the same queue. A failed callback or persistence
@@ -61,5 +62,35 @@ class _Draft extends LedgerStorageExecutor {
   Future<void> setMeta(String key,String value) async {
     _bucket('meta')[key]=value;
     dirty=true;
+  }
+  @override
+  Future<void> deleteMeta(String key) async {
+    _bucket('meta').remove(key);
+    dirty=true;
+  }
+  @override
+  Future<void> enqueueSyncOp(SyncOp op) async {
+    _bucket('sync_ops')[op.opId] = op.toDbMap();
+    dirty = true;
+  }
+  @override
+  Future<List<SyncOp>> pendingSyncOps() async {
+    final values = _bucket('sync_ops').values.cast<Map<String, dynamic>>().toList()
+      ..sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
+    return values.map(SyncOp.fromDbMap).toList();
+  }
+  @override
+  Future<void> deleteSyncOps(List<String> opIds) async {
+    if (opIds.isEmpty) return;
+    final bucket = _bucket('sync_ops');
+    for (final id in opIds) {
+      bucket.remove(id);
+    }
+    dirty = true;
+  }
+  @override
+  Future<void> clearSyncOps() async {
+    _bucket('sync_ops').clear();
+    dirty = true;
   }
 }

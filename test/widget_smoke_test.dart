@@ -149,5 +149,20 @@ void main() {
     await tester.tap(find.text('钱包').first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    // Open Settings from Wallet and verify Cloud Sync & Remote MCP card renders without overflow
+    await tester.tap(find.byTooltip('设置'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('云端同步 & 远程 MCP'),
+      300,
+      scrollable: find.descendant(
+        of: find.byType(ListView).last,
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('云端同步 & 远程 MCP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

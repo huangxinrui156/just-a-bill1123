@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'summaries.dart';
 
 enum GoalTrackingMode { totalBalance, linkedAccount, manual }
 
@@ -50,11 +51,11 @@ class SavingsGoal {
     'linkedAccountId': linkedAccountId,
     'colorHex': colorHex,
     'iconKey': iconKey,
-    'deadline': deadline?.toIso8601String(),
+    'deadline': deadline == null ? null : formatIsoWithTimeZone(deadline!),
     'isSeed': isSeed,
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'deletedAt': deletedAt?.toIso8601String(),
+    'createdAt': formatIsoWithTimeZone(createdAt),
+    'updatedAt': formatIsoWithTimeZone(updatedAt),
+    'deletedAt': deletedAt == null ? null : formatIsoWithTimeZone(deletedAt!),
     'syncStatus': syncStatus,
   };
 

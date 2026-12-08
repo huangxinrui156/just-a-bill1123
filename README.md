@@ -1,6 +1,6 @@
 # 琉璃账本 (LumiLedger)
 
-基于 **Flutter + Liquid Glass（动态磨砂液态玻璃）** 打造的极简高质感安卓个人记账应用，内置 OpenAI 兼容协议 AI 记账/改账助手，并为二期云端同步与远程 MCP Server（支持接入 DSH Go、Dot 等外部 Agent）预留了完整数据结构与工具协议。
+基于 **Flutter + Liquid Glass（动态磨砂液态玻璃）** 打造的极简高质感安卓个人记账应用，内置 OpenAI 兼容协议 AI 记账/改账助手，并配套 **Cloudflare Workers + D1 0 成本云端同步** 与 **远程 MCP Server**（支持接入 DSH Go、Dot、Muse 等外部 Agent）。
 
 ---
 
@@ -31,7 +31,7 @@
 
 ## 快速使用（安装与 AI 配置）
 
-1. 前往本仓库 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases) 下载最新 `LumiLedger-v1.1.0.apk` 安装到 Android 手机（`minSdk 24`，Android 7.0+ 均支持）。
+1. 前往本仓库 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases) 下载最新 `LumiLedger-v1.2.0.apk` 安装到 Android 手机（`minSdk 24`，Android 7.0+ 均支持）。
 2. 首次打开已预置近 30 天演示账单与账户，可直接体验扇形卡片、周刻度尺与日历热力图；在 **钱包 → 右上角 ⚙ 设置** 中可「一键清空演示数据」（会保留你手动记录的数据）。
 3. 在 **设置 → 内置 AI 接口** 中填入你的 `Base URL`、`API Key` 与 `Model`（可点击预设一键填充），点「测试连接」通过即可对话记账。
 
@@ -48,6 +48,7 @@ flutter build apk --release
 
 ---
 
-## 二期规划（预留扩展）
-- 基于本地 SQLite 已预留的 `id (UUID)`、`updatedAt`、`deletedAt`、`syncStatus`、`currency` 字段，接入轻量云端同步服务。
-- 暴露标准 **远程 MCP Server（Streamable HTTP / SSE）**，复用当前 `LedgerToolExecutor` 工具协议，直接让 **DSH Go**、**Dot**、**Muse** 等外部 Agent 远程记账、改账单与查余额。
+## 二期已交付：云端同步 & 远程 MCP（v1.2.0）
+- **0 成本云端架构 (`server/`)**：基于 Cloudflare Workers + D1 (SQLite)，采用 `sync_ops` 操作日志 + `serverSeq` 增量拉取，离线记账与外部 AI 记账并发时余额自动叠加不覆盖，演示数据自动隔离不上传。
+- **全自动无感同步**：App 启动、切回前台及记账后静默同步，离线时自动暂存本地、联网后补推；设置页支持「测试连接」「立即同步」及实时状态胶囊。
+- **远程 MCP Server（Streamable HTTP，13 个工具）**：同时兼容 `Authorization: Bearer <MCP_TOKEN>` 与免 Header 路径 `/mcp/<MCP_TOKEN>`，设置页支持一键复制配置，直接接入 **DSH Go**、**Dot**、**Muse** 远程查账、统计排行、记账与调整存款目标（详见 [`server/DEPLOY.md`](server/DEPLOY.md)）。

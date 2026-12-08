@@ -15,6 +15,11 @@ abstract class LedgerStorageExecutor {
   Future<void> remove(LedgerTable table, String id);
   Future<Map<String, String>> metadata();
   Future<void> setMeta(String key, String value);
+  Future<void> deleteMeta(String key);
+  Future<void> enqueueSyncOp(SyncOp op);
+  Future<List<SyncOp>> pendingSyncOps();
+  Future<void> deleteSyncOps(List<String> opIds);
+  Future<void> clearSyncOps();
   Future<String?> getMeta(String key) async => (await metadata())[key];
   Future<List<Account>> getAccounts({bool includeDeleted = false}) async =>
     (await rows(LedgerTable.accounts, includeDeleted: includeDeleted)).map(Account.fromMap).toList();
@@ -83,6 +88,16 @@ abstract class LedgerStorage extends LedgerStorageExecutor {
   Future<Map<String,String>> metadata() => runInTransaction((tx) => tx.metadata());
   @override
   Future<void> setMeta(String key, String value) => runInTransaction((tx) => tx.setMeta(key,value));
+  @override
+  Future<void> deleteMeta(String key) => runInTransaction((tx) => tx.deleteMeta(key));
+  @override
+  Future<void> enqueueSyncOp(SyncOp op) => runInTransaction((tx) => tx.enqueueSyncOp(op));
+  @override
+  Future<List<SyncOp>> pendingSyncOps() => runInTransaction((tx) => tx.pendingSyncOps());
+  @override
+  Future<void> deleteSyncOps(List<String> opIds) => runInTransaction((tx) => tx.deleteSyncOps(opIds));
+  @override
+  Future<void> clearSyncOps() => runInTransaction((tx) => tx.clearSyncOps());
   @override
   Future<void> softDelete(LedgerTable table, String id) => runInTransaction((tx) => tx.softDelete(table,id));
   @override
