@@ -122,16 +122,16 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
         fit: StackFit.expand,
         children: [
           BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            filter: ImageFilter.blur(sigmaX: 7.5, sigmaY: 7.5),
             child: DecoratedBox(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x92EAEEF5),
-                    Color(0xA6F5F7FB),
-                    Color(0xBAEDF2F9),
+                    Color(0x18FFFFFF),
+                    Color(0x26F6F8FC),
+                    Color(0x32EEF2F8),
                   ],
                 ),
               ),
@@ -145,7 +145,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                       child: LumiGlassSurface(
                         radius: 26,
-                        tint: const Color(0x70FFFFFF),
+                        tint: const Color(0x52FFFFFF),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         child: Row(
                           children: [
@@ -153,10 +153,10 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: lumiAccent.withValues(alpha: .16),
+                                color: lumiCalendarAccent.withValues(alpha: .16),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.smart_toy_outlined, color: lumiAccent, size: 18),
+                              child: const Icon(Icons.auto_awesome_rounded, color: lumiCalendarAccent, size: 17),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -186,6 +186,11 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                                   ),
                                 ],
                               ),
+                            ),
+                            IconButton(
+                              tooltip: '设置',
+                              onPressed: () => showSettingsPage(context),
+                              icon: const Icon(Icons.settings_outlined, color: lumiInk, size: 20),
                             ),
                             IconButton(
                               tooltip: '清空对话',
@@ -233,7 +238,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                               children: [
                                 LumiGlassSurface(
                                   radius: 26,
-                                  tint: const Color(0xC2FFFFFF),
+                                  tint: const Color(0x88FFFFFF),
                                   padding: const EdgeInsets.all(20),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +339,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                             ),
                           LumiGlassSurface(
                             radius: 28,
-                            tint: const Color(0xC8FFFFFF),
+                            tint: const Color(0x90FFFFFF),
                             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                             child: Row(
                               children: [
@@ -362,7 +367,7 @@ class _AiChatOverlayState extends State<AiChatOverlay> {
                                   style: FilledButton.styleFrom(
                                     shape: const CircleBorder(),
                                     padding: const EdgeInsets.all(11),
-                                    backgroundColor: lumiAccent,
+                                    backgroundColor: lumiCalendarAccent,
                                   ),
                                   onPressed: chat.isSending ? null : () => _send(chat),
                                   child: chat.isSending

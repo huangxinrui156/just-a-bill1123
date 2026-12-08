@@ -31,7 +31,7 @@
 
 ## 快速使用（安装与 AI 配置）
 
-1. 前往本仓库 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases) 下载最新 `LumiLedger-v1.0.0.apk` 安装到 Android 手机（`minSdk 24`，Android 7.0+ 均支持）。
+1. 前往本仓库 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases) 下载最新 `LumiLedger-v1.1.0.apk` 安装到 Android 手机（`minSdk 24`，Android 7.0+ 均支持）。
 2. 首次打开已预置近 30 天演示账单与账户，可直接体验扇形卡片、周刻度尺与日历热力图；在 **钱包 → 右上角 ⚙ 设置** 中可「一键清空演示数据」（会保留你手动记录的数据）。
 3. 在 **设置 → 内置 AI 接口** 中填入你的 `Base URL`、`API Key` 与 `Model`（可点击预设一键填充），点「测试连接」通过即可对话记账。
 

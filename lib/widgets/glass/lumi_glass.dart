@@ -55,30 +55,44 @@ class LumiGlassPill extends StatelessWidget {
 }
 
 class LumiGlassBottomNav extends StatelessWidget {
-  const LumiGlassBottomNav({super.key, required this.currentIndex, required this.onTap});
+  const LumiGlassBottomNav({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    this.accentColor = lumiOverviewAccent,
+  });
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final Color accentColor;
   static const labels = ['概览', '日历', '钱包'];
   static const icons = [Icons.view_agenda_rounded, Icons.calendar_month_rounded, Icons.credit_card_rounded];
   @override
-  Widget build(BuildContext context) => SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 10),
-    child: Align(alignment: Alignment.bottomCenter, heightFactor: 1,
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 294),
-        child: LumiGlassSurface(radius: 36, tint: const Color(0x99FFFFFF),
-          padding: const EdgeInsets.all(4), child: SizedBox(height: 52,
-            child: LayoutBuilder(builder: (context, bounds) => Stack(children: [
-              AnimatedPositioned(duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack,
-                left: bounds.maxWidth / 3 * currentIndex, width: bounds.maxWidth / 3,
-                top: 0, bottom: 0, child: DecoratedBox(decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  gradient: const LinearGradient(colors: [Color(0xBAFFFFFF), Color(0x8098B7DB)]),
-                  border: Border.all(color: Colors.white54)))),
-              Row(children: List.generate(3, (i) => Expanded(child: Semantics(
-                selected: currentIndex == i, button: true,
-                child: InkWell(borderRadius: BorderRadius.circular(28), onTap: () => onTap(i),
-                  child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(icons[i], size: 21, color: currentIndex == i ? lumiAccent : lumiInk),
-                    Text(labels[i], style: TextStyle(fontSize: 11, color: currentIndex == i ? lumiAccent : lumiInk)),
-                  ]))))))),
-            ])))))));
+  Widget build(BuildContext context) {
+    final lensEnd = Color.lerp(Colors.white, accentColor, .28)!;
+    return SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 10),
+      child: Align(alignment: Alignment.bottomCenter, heightFactor: 1,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 294),
+          child: LumiGlassSurface(radius: 36, tint: const Color(0x99FFFFFF),
+            padding: const EdgeInsets.all(4), child: SizedBox(height: 52,
+              child: LayoutBuilder(builder: (context, bounds) => Stack(children: [
+                AnimatedPositioned(duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack,
+                  left: bounds.maxWidth / 3 * currentIndex, width: bounds.maxWidth / 3,
+                  top: 0, bottom: 0, child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: LinearGradient(colors: [const Color(0xC8FFFFFF), lensEnd.withValues(alpha: .65)]),
+                      border: Border.all(color: Colors.white60)),
+                  )),
+                Row(children: List.generate(3, (i) => Expanded(child: Semantics(
+                  selected: currentIndex == i, button: true,
+                  child: InkWell(borderRadius: BorderRadius.circular(28), onTap: () => onTap(i),
+                    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icons[i], size: 21, color: currentIndex == i ? accentColor : lumiInk),
+                      Text(labels[i], style: TextStyle(fontSize: 11,
+                        fontWeight: currentIndex == i ? FontWeight.w600 : FontWeight.w400,
+                        color: currentIndex == i ? accentColor : lumiInk)),
+                    ]))))))),
+              ])))))));
+  }
 }

@@ -13,6 +13,8 @@ import 'package:lumi_ledger/data/storage/memory_ledger_storage.dart';
 import 'package:lumi_ledger/data/storage/web_ledger_storage.dart';
 import 'package:lumi_ledger/state/ai_chat_provider.dart';
 import 'package:lumi_ledger/state/ledger_provider.dart';
+import 'package:lumi_ledger/theme/lumi_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ScriptedAi implements AiServiceClient {
   final calls=<List<ChatJson>>[];
@@ -264,5 +266,38 @@ void main(){
     final reply=await service.complete(const AiSettings(baseUrl:'https://example.test/v1/',apiKey:'test'),
       [OpenAiAiService.messageContent(message)]);
     expect(reply['content'],'收到'); client.close();
+  });
+
+  test('all default category and account icon keys resolve to distinct non-fallback icons',() {
+    for (final c in DefaultCategories.all()) {
+      expect(lumiIconForKey(c.iconKey), isNot(Icons.receipt_long_rounded), reason: 'category ${c.name}:${c.iconKey}');
+    }
+    for (final key in const ['wechat', 'alipay', 'credit_card', 'payments']) {
+      expect(lumiIconForKey(key), isNot(Icons.receipt_long_rounded), reason: 'account $key');
+    }
+  });
+
+  test('Overview and Calendar date selections synchronize bidirectionally',() async {
+    SharedPreferences.setMockInitialValues({});
+    final ledger = LedgerProvider(LedgerRepository(MemoryLedgerStorage()));
+    await ledger.init();
+    final target = DateTime(2026, 11, 18);
+    ledger.selectDate(target);
+    expect(ledger.calendarMonth, DateTime(2026, 11));
+    expect(ledger.selectedCalendarDay, 18);
+
+    ledger.selectCalendarDay(5);
+    expect(ledger.selectedDate, DateTime(2026, 11, 5));
+  });
+
+  test('empty API key returns friendly guidance instead of throwing HTTP 401',() async {
+    SharedPreferences.setMockInitialValues({});
+    final ledger = LedgerProvider(LedgerRepository(MemoryLedgerStorage()));
+    await ledger.init();
+    final chat = AiChatProvider(ledger);
+    addTearDown(chat.dispose);
+    await chat.sendMessage('中午吃面 25 元');
+    expect(chat.messages.last.isError, false);
+    expect(chat.messages.last.text, contains('还没有配置 AI 接口密钥'));
   });
 }

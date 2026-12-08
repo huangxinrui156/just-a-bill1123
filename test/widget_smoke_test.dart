@@ -25,7 +25,8 @@ Future<void> _pumpAppAtSize(WidgetTester tester, Size size) async {
 }
 
 void main() {
-  testWidgets('390x844 full shell smoke test across all 3 tabs, AI overlay, Search, and add',
+  testWidgets(
+      '390x844 full shell smoke test across Overview collapse, food drawer, Calendar sync, Wallet safety, and AI overlay',
       (tester) async {
     await _pumpAppAtSize(tester, const Size(390, 844));
     expect(tester.takeException(), isNull);
@@ -40,6 +41,25 @@ void main() {
     expect(find.text('钱包'), findsOneWidget);
     expect(find.text('报告'), findsNothing);
 
+    // Collapse the Overview summary sheet ("小黑条") -> hides summary cards!
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('当日饮食支出'), findsNothing);
+    expect(find.text('当日总支出'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Expand summary sheet back
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('当日饮食支出'), findsOneWidget);
+
+    // Tap 当日饮食支出 to open daily food breakdown drawer
+    await tester.tap(find.text('当日饮食支出'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('饮食支出明细'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭').first);
+    await tester.pumpAndSettle();
+
     // Open Search overlay from top-left button
     await tester.tap(find.text('检索'));
     await tester.pumpAndSettle();
@@ -47,10 +67,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.close).first);
     await tester.pumpAndSettle();
 
-    // Open transparent AI chat overlay from Overview top-right
+    // Open transparent AI chat overlay from Overview top-right + verify Settings shortcut
     await tester.tap(find.byTooltip('AI 记账').first);
     await tester.pumpAndSettle();
     expect(find.text('琉璃 AI 助手'), findsOneWidget);
+    expect(find.byTooltip('设置'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('关闭浮层'));
     await tester.pumpAndSettle();
@@ -67,20 +88,31 @@ void main() {
     await tester.tap(find.text('月'));
     await tester.pumpAndSettle();
 
-    // Open AI from Calendar top-right
     await tester.tap(find.byTooltip('AI 记账').first);
     await tester.pumpAndSettle();
     expect(find.text('琉璃 AI 助手'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭浮层'));
     await tester.pumpAndSettle();
 
-    // Switch to Wallet tab + check accounts & savings goals + AI button
+    // Switch to Wallet tab + check accounts & savings goals + delete confirmation safety
     await tester.tap(find.text('钱包').first);
     await tester.pumpAndSettle();
     expect(find.text('剩余总余额'), findsOneWidget);
     expect(find.text('资金存放'), findsOneWidget);
     expect(find.text('目标存款'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // Tap an account card -> tap 删除账户 -> verify confirmation dialog appears before deleting
+    await tester.tap(find.text('微信零钱'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除账户'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('删除账户「微信零钱」'), findsOneWidget);
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    expect(find.text('微信零钱'), findsOneWidget);
 
     await tester.tap(find.byTooltip('AI 记账').first);
     await tester.pumpAndSettle();
@@ -99,9 +131,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('360x800 compact viewport renders all 3 tabs with zero overflow', (tester) async {
+  testWidgets('360x800 compact viewport renders all 3 tabs and collapsed sheet with zero overflow',
+      (tester) async {
     await _pumpAppAtSize(tester, const Size(360, 800));
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('日历'));
     await tester.pumpAndSettle();

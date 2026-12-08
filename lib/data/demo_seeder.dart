@@ -52,10 +52,10 @@ class DemoSeeder {
     final now=clock().toLocal();
     final accounts=[
       for(final (i,(name,type,balance,color,icon)) in const [
-        ('微信零钱',AccountType.wechat,1842.50,0xff43af79,'wechat'),
-        ('支付宝',AccountType.alipay,3620.00,0xff3986ed,'alipay'),
-        ('招商储蓄卡',AccountType.bankCard,28450.00,0xffd96764,'credit_card'),
-        ('现金',AccountType.cash,520.00,0xffc18d46,'payments'),
+        ('微信零钱',AccountType.wechat,1842.50,0xff5d8f7b,'wechat'),
+        ('支付宝',AccountType.alipay,3620.00,0xff587fa3,'alipay'),
+        ('招商储蓄卡',AccountType.bankCard,28450.00,0xff53637f,'credit_card'),
+        ('现金',AccountType.cash,520.00,0xffa88962,'payments'),
       ].indexed) Account(name:name,type:type,balance:balance,colorHex:color,iconKey:icon,sortOrder:i,
         isSeed:true,createdAt:now,updatedAt:now),
     ];

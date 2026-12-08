@@ -38,13 +38,7 @@ class LumiLedgerApp extends StatelessWidget {
         locale: const Locale('zh', 'CN'),
         supportedLocales: const [Locale('zh', 'CN')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: lumiAccent,
-            brightness: Brightness.light,
-          ),
-        ),
+        theme: buildLumiThemeData(),
         home: const MainShell(),
       ),
     );

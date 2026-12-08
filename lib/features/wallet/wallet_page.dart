@@ -49,13 +49,7 @@ class WalletPage extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           LumiGlassIconButton(
-                            icon: Icons.add,
-                            label: '新增账户或目标',
-                            onPressed: () => _showQuickMenu(context, ledger),
-                          ),
-                          const SizedBox(width: 8),
-                          LumiGlassIconButton(
-                            icon: Icons.smart_toy_outlined,
+                            icon: Icons.auto_awesome_rounded,
                             label: 'AI 记账',
                             onPressed: onAiPressed ?? () {},
                           ),
@@ -68,8 +62,8 @@ class WalletPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: LumiGlassSurface(
                         radius: 26,
-                        tint: const Color(0x8AFFFFFF),
-                        padding: const EdgeInsets.all(15),
+                        tint: const Color(0x8EFFFFFF),
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -87,13 +81,13 @@ class WalletPage extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0x20326CB4),
+                                    color: lumiWalletAccent.withValues(alpha: .12),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     '${ledger.accounts.length} 个资金账户',
                                     style: const TextStyle(
-                                      color: lumiAccent,
+                                      color: lumiWalletAccent,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -102,26 +96,18 @@ class WalletPage extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            LumiMoney(total, size: 34, color: lumiInk),
-                            const SizedBox(height: 14),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
+                                Expanded(child: LumiMoney(total, size: 34, color: lumiInk)),
+                                const SizedBox(width: 10),
                                 FilledButton.tonalIcon(
-                                  onPressed: () => showTransactionEditorSheet(context),
-                                  icon: const Icon(Icons.edit_note_rounded, size: 18),
-                                  label: const Text('记一笔'),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => _showAccountEditor(context, ledger),
-                                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 17),
-                                  label: const Text('添账户'),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => _showGoalEditor(context, ledger),
-                                  icon: const Icon(Icons.flag_outlined, size: 17),
-                                  label: const Text('定目标'),
+                                  onPressed: () => showTransactionEditorSheet(
+                                    context,
+                                    initialType: TransactionType.transfer,
+                                  ),
+                                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                                  label: const Text('账户互转'),
                                 ),
                               ],
                             ),
@@ -130,16 +116,26 @@ class WalletPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
-                      child: Text(
-                        '资金存放',
-                        style: TextStyle(
-                          color: lumiInk,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
+                      child: Row(
+                        children: [
+                          const Text(
+                            '资金存放',
+                            style: TextStyle(
+                              color: lumiInk,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => _showAccountEditor(context, ledger),
+                            icon: const Icon(Icons.add, size: 17),
+                            label: const Text('添账户'),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -155,7 +151,7 @@ class WalletPage extends StatelessWidget {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final acc = ledger.accounts[index];
-                          final base = Color(acc.colorHex);
+                          final base = _harmonizedColor(acc.colorHex);
                           final share = total > 0 ? ((acc.balance / total) * 100).clamp(0, 100) : 0.0;
                           return InkWell(
                             borderRadius: BorderRadius.circular(22),
@@ -168,14 +164,14 @@ class WalletPage extends StatelessWidget {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    base.withValues(alpha: .90),
-                                    Color.lerp(base, Colors.white, .28)!,
+                                    base.withValues(alpha: .88),
+                                    Color.lerp(base, Colors.white, .26)!,
                                   ],
                                 ),
                                 border: Border.all(color: Colors.white54),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x22000000),
+                                    color: Color(0x1E000000),
                                     blurRadius: 12,
                                     offset: Offset(0, 6),
                                   ),
@@ -220,7 +216,7 @@ class WalletPage extends StatelessWidget {
                                   Text(
                                     '占比 ${share.toStringAsFixed(0)}% · 轻点校准',
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: .82),
+                                      color: Colors.white.withValues(alpha: .84),
                                       fontSize: 10.5,
                                     ),
                                   ),
@@ -286,7 +282,7 @@ class WalletPage extends StatelessWidget {
                             GoalTrackingMode.linkedAccount => '绑定账户',
                             GoalTrackingMode.manual => '独立存钱罐',
                           };
-                          final accent = Color(goal.colorHex);
+                          final accent = lumiWalletAccent;
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(24),
@@ -304,7 +300,7 @@ class WalletPage extends StatelessWidget {
                                         width: 34,
                                         height: 34,
                                         decoration: BoxDecoration(
-                                          color: accent.withValues(alpha: .15),
+                                          color: accent.withValues(alpha: .14),
                                           borderRadius: BorderRadius.circular(10),
                                         ),
                                         child: Icon(
@@ -394,41 +390,28 @@ class WalletPage extends StatelessWidget {
     );
   }
 
-  void _showQuickMenu(BuildContext context, LedgerProvider ledger) {
-    showModalBottomSheet<void>(
+  static Color _harmonizedColor(int colorHex) {
+    final c = Color(colorHex);
+    return Color.lerp(c, const Color(0xFF5A6B7A), .16)!;
+  }
+
+  Future<bool> _confirmDelete(BuildContext context, String title, String body) async {
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: const Text('新增资金账户'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showAccountEditor(context, ledger);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('新增存款目标'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showGoalEditor(context, ledger);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.swap_horiz_rounded),
-              title: const Text('账户互转 / 记一笔'),
-              onTap: () {
-                Navigator.pop(ctx);
-                showTransactionEditorSheet(context);
-              },
-            ),
-          ],
-        ),
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB34436)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认删除'),
+          ),
+        ],
       ),
     );
+    return ok == true;
   }
 
   void _showAccountActions(BuildContext context, LedgerProvider ledger, Account acc) {
@@ -440,11 +423,19 @@ class WalletPage extends StatelessWidget {
         content: TextField(
           controller: balCtrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: '当前真实余额 (¥)', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: '当前真实余额 (¥)'),
         ),
         actions: [
           TextButton(
             onPressed: () async {
+              final confirmed = await _confirmDelete(
+                ctx,
+                '删除账户「${acc.name}」？',
+                '若该账户仍有关联账单或存款目标，系统会拦截删除；确定继续吗？',
+              );
+              if (!confirmed || !ctx.mounted) {
+                return;
+              }
               Navigator.pop(ctx);
               try {
                 await ledger.deleteAccount(acc.id);
@@ -454,7 +445,7 @@ class WalletPage extends StatelessWidget {
                 }
               }
             },
-            child: const Text('删除账户', style: TextStyle(color: Colors.red)),
+            child: const Text('删除账户', style: TextStyle(color: Color(0xFFB34436))),
           ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
           FilledButton(
@@ -526,17 +517,17 @@ class WalletPage extends StatelessWidget {
                   return;
                 }
                 final color = switch (type) {
-                  AccountType.wechat => 0xFF398C60,
-                  AccountType.alipay => 0xFF2D6CC4,
-                  AccountType.bankCard => 0xFF34477B,
-                  AccountType.cash => 0xFF8C6E4F,
-                  AccountType.other => 0xFF5D6B7D,
+                  AccountType.wechat => 0xFF5D8F7B,
+                  AccountType.alipay => 0xFF587FA3,
+                  AccountType.bankCard => 0xFF53637F,
+                  AccountType.cash => 0xFFA88962,
+                  AccountType.other => 0xFF6B7B8C,
                 };
                 final iconKey = switch (type) {
                   AccountType.wechat => 'wechat',
                   AccountType.alipay => 'alipay',
-                  AccountType.bankCard => 'bank',
-                  AccountType.cash => 'cash',
+                  AccountType.bankCard => 'credit_card',
+                  AccountType.cash => 'payments',
                   AccountType.other => 'wallet',
                 };
                 await ledger.saveAccount(
@@ -620,12 +611,20 @@ class WalletPage extends StatelessWidget {
             if (existing != null)
               TextButton(
                 onPressed: () async {
+                  final confirmed = await _confirmDelete(
+                    ctx,
+                    '删除目标「${existing.name}」？',
+                    '删除后该存款目标的进度记录将被移除（不会影响账户真实余额）。',
+                  );
+                  if (!confirmed || !ctx.mounted) {
+                    return;
+                  }
                   await ledger.deleteGoal(existing.id);
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('删除', style: TextStyle(color: Colors.red)),
+                child: const Text('删除', style: TextStyle(color: Color(0xFFB34436))),
               ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
             FilledButton(
@@ -643,7 +642,7 @@ class WalletPage extends StatelessWidget {
                     currentManualAmount: existing?.currentManualAmount ?? 0,
                     trackingMode: mode,
                     linkedAccountId: mode == GoalTrackingMode.linkedAccount ? linkedId : null,
-                    colorHex: existing?.colorHex ?? 0xFF326CB4,
+                    colorHex: existing?.colorHex ?? lumiWalletAccent.toARGB32(),
                     iconKey: existing?.iconKey ?? 'savings',
                   ),
                 );

@@ -8,18 +8,20 @@ import '../../theme/lumi_theme.dart';
 import '../../widgets/glass/lumi_glass.dart';
 
 Future<void> showTransactionEditorSheet(BuildContext context,
-    {LedgerTransaction? existing, DateTime? initialDate}) {
+    {LedgerTransaction? existing, DateTime? initialDate, TransactionType? initialType}) {
   final ledger = context.read<LedgerProvider>();
   return showModalBottomSheet<void>(context: context, isScrollControlled: true,
     useSafeArea: true, backgroundColor: Colors.transparent,
     builder: (_) => ChangeNotifierProvider.value(value: ledger,
-      child: TransactionEditorSheet(existing: existing, initialDate: initialDate)));
+      child: TransactionEditorSheet(
+        existing: existing, initialDate: initialDate, initialType: initialType)));
 }
 
 class TransactionEditorSheet extends StatefulWidget {
-  const TransactionEditorSheet({super.key, this.existing, this.initialDate});
+  const TransactionEditorSheet({super.key, this.existing, this.initialDate, this.initialType});
   final LedgerTransaction? existing;
   final DateTime? initialDate;
+  final TransactionType? initialType;
   @override
   State<TransactionEditorSheet> createState() => _EditorState();
 }
@@ -41,7 +43,7 @@ class _EditorState extends State<TransactionEditorSheet> {
     final now = DateTime.now();
     final day = widget.initialDate ?? ledger.selectedDate;
     date = t?.occurredAt ?? DateTime(day.year, day.month, day.day, now.hour, now.minute);
-    type = t?.type ?? TransactionType.expense;
+    type = t?.type ?? widget.initialType ?? TransactionType.expense;
     account = t?.accountId ?? ledger.accounts.firstOrNull?.id;
     destination = t?.toAccountId;
     category = t == null ? categories.firstOrNull?.id : t.categoryId;
@@ -154,8 +156,8 @@ class _EditorState extends State<TransactionEditorSheet> {
               _choices(type == TransactionType.transfer ? '转出账户' : '账户', [
                 for (final a in accounts) ChoiceChip(label: Text(a.name), selected: a.id == account,
                   showCheckmark: false,
-                  selectedColor: lumiAccent.withValues(alpha: .16),
-                  side: BorderSide(color: a.id == account ? lumiAccent : Colors.black12),
+                  selectedColor: lumiOverviewAccent.withValues(alpha: .16),
+                  side: BorderSide(color: a.id == account ? lumiOverviewAccent : Colors.black12),
                   onSelected: (_) => setState(() {
                     account = a.id;
                     if (destination == account) destination = null;
@@ -164,17 +166,17 @@ class _EditorState extends State<TransactionEditorSheet> {
                 _choices('转入账户', [for (final a in accounts.where((a) => a.id != account))
                   ChoiceChip(label: Text(a.name), selected: a.id == destination,
                     showCheckmark: false,
-                    selectedColor: lumiAccent.withValues(alpha: .16),
-                    side: BorderSide(color: a.id == destination ? lumiAccent : Colors.black12),
+                    selectedColor: lumiOverviewAccent.withValues(alpha: .16),
+                    side: BorderSide(color: a.id == destination ? lumiOverviewAccent : Colors.black12),
                     onSelected: (_) => setState(() => destination = a.id))])
               else
                 _choices('分类', [for (final c in categories) ChoiceChip(
                   avatar: Icon(lumiIconForKey(c.iconKey), size: 17,
-                    color: c.id == category ? lumiAccent : lumiInk),
+                    color: c.id == category ? lumiOverviewAccent : lumiInk),
                   label: Text(c.isFood ? '${c.name} · 饮食' : c.name), selected: c.id == category,
                   showCheckmark: false,
-                  selectedColor: lumiAccent.withValues(alpha: .16),
-                  side: BorderSide(color: c.id == category ? lumiAccent : Colors.black12),
+                  selectedColor: lumiOverviewAccent.withValues(alpha: .16),
+                  side: BorderSide(color: c.id == category ? lumiOverviewAccent : Colors.black12),
                   onSelected: (_) => setState(() => category = c.id))]),
               Wrap(spacing: 8, children: [
                 ActionChip(avatar: const Icon(Icons.calendar_today, size: 16),

@@ -40,6 +40,15 @@ class AiChatProvider extends ChangeNotifier {
     _attachments.clear();
     notifyListeners();
     final settings=ledger.aiSettings;
+    if (settings.apiKey.trim().isEmpty && _client is OpenAiAiService) {
+      _messages.add(ChatMessage(
+        role:'assistant',
+        text:'还没有配置 AI 接口密钥哦～请先轻点右上角设置图标或上方「去设置」，填入 DeepSeek / OpenAI / Gemini 等 API Key 后就能开始对话记账和修改账单啦。',
+      ));
+      _sending=false;
+      notifyListeners();
+      return;
+    }
     final cards=<PendingToolAction>[];
     final fragments=<String>[];
     var error=false;

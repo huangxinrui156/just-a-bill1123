@@ -173,7 +173,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerProvider>();
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFF788EA2),
       body: AmbientBackdrop.wallet(
         child: SafeArea(
           child: ListView(
@@ -184,13 +184,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   LumiGlassIconButton(
                     icon: Icons.arrow_back_rounded,
                     label: '返回',
-                    color: lumiInk,
+                    color: Colors.white,
                     onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   const Text(
                     '设置与 AI 配置',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: lumiInk),
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ],
               ),
@@ -362,11 +362,30 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         OutlinedButton.icon(
                           onPressed: () async {
-                            await ledger.clearDemoData();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已清空演示数据，你的手动记录已保留')),
-                              );
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('清空演示数据？'),
+                                content: const Text('将移除初始预置的演示账单、账户和目标，你手动或 AI 记下的真实账单会完整保留。'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('取消'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('确认清空'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true && context.mounted) {
+                              await ledger.clearDemoData();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('已清空演示数据，你的真实记录已保留')),
+                                );
+                              }
                             }
                           },
                           icon: const Icon(Icons.cleaning_services_outlined, size: 18),

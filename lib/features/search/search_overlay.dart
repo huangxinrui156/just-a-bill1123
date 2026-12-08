@@ -85,7 +85,17 @@ class _SearchOverlayState extends State<SearchOverlay> {
                                 style: const TextStyle(fontSize: 12, color: Colors.black54))]))])),
                       bottom: Padding(padding: const EdgeInsets.all(10),
                         child: Center(child: LumiMoney(t.amount, size: 19,
-                          symbol: t.currency == 'CNY' ? '¥' : t.currency))))));
+                          symbol: switch (t.type) {
+                            TransactionType.income => '+¥',
+                            TransactionType.transfer => '⇄ ¥',
+                            TransactionType.expense => t.currency == 'CNY' ? '¥' : t.currency,
+                          },
+                          color: switch (t.type) {
+                            TransactionType.income => lumiIncomeGreen,
+                            TransactionType.transfer => lumiTransferBlue,
+                            TransactionType.expense => lumiInk,
+                          },
+                        ))))));
                 })),
             ])))));
   }

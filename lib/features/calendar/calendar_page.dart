@@ -100,7 +100,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           ),
                           const SizedBox(width: 8),
                           LumiGlassIconButton(
-                            icon: Icons.smart_toy_outlined,
+                            icon: Icons.auto_awesome_rounded,
                             label: 'AI 记账',
                             onPressed: widget.onAiPressed ?? () {},
                           ),
@@ -401,7 +401,7 @@ class _MonthHeatmapCard extends StatelessWidget {
                     color: bgColor,
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: isSelected ? lumiAccent : const Color(0x70FFFFFF),
+                      color: isSelected ? lumiCalendarAccent : const Color(0x70FFFFFF),
                       width: isSelected ? 1.8 : 1,
                     ),
                   ),
@@ -501,7 +501,7 @@ class _YearGridCard extends StatelessWidget {
                   color: const Color(0x90FFFFFF),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: active ? lumiAccent : Colors.white70,
+                    color: active ? lumiCalendarAccent : Colors.white70,
                     width: active ? 1.6 : 1,
                   ),
                 ),
@@ -533,7 +533,7 @@ class _YearGridCard extends StatelessWidget {
                         value: ratio,
                         minHeight: 5,
                         backgroundColor: const Color(0x285B6168),
-                        valueColor: const AlwaysStoppedAnimation(lumiAccent),
+                        valueColor: const AlwaysStoppedAnimation(lumiCalendarAccent),
                       ),
                     ),
                   ],

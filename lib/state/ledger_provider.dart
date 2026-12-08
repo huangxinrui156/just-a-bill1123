@@ -46,6 +46,8 @@ class LedgerProvider extends ChangeNotifier {
   }
   void selectDate(DateTime date){
     _selectedDate=ledgerDay(date);
+    _calendarMonth=DateTime(_selectedDate.year,_selectedDate.month);
+    _selectedCalendarDay=_selectedDate.day;
     _derive(); notifyListeners();
   }
   void setCalendarMonth(DateTime month){
@@ -56,6 +58,9 @@ class LedgerProvider extends ChangeNotifier {
   void selectCalendarDay(int? day){
     if(day!=null && (day<1 || day>DateTime(_calendarMonth.year,_calendarMonth.month+1,0).day)) throw RangeError.value(day);
     _selectedCalendarDay=day;
+    if(day!=null) {
+      _selectedDate=DateTime(_calendarMonth.year,_calendarMonth.month,day);
+    }
     _derive(); notifyListeners();
   }
 
