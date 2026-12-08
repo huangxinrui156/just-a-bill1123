@@ -133,46 +133,58 @@ class _EditorState extends State<TransactionEditorSheet> {
     return Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: FractionallySizedBox(heightFactor: .92, child: LumiGlassSurface(radius: 28,
         tint: const Color(0xEBFAF6F1), child: SafeArea(top: false,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 26), children: [
-            Row(children: [Expanded(child: Text(widget.existing == null ? '记一笔' : '编辑交易',
-              style: Theme.of(context).textTheme.titleLarge)),
-              IconButton(tooltip: '关闭', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
-            SegmentedButton<TransactionType>(segments: const [
-              ButtonSegment(value: TransactionType.expense, label: Text('支出')),
-              ButtonSegment(value: TransactionType.income, label: Text('收入')),
-              ButtonSegment(value: TransactionType.transfer, label: Text('转账')),
-            ], selected: {type}, onSelectionChanged: (s) => _changeType(s.first)),
-            TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, fontFeatures: lumiFigures),
-              decoration: InputDecoration(labelText: '金额', prefixText: currency == 'CNY' ? '¥ ' : '$currency ')),
-            Wrap(spacing: 6, children: [for (final n in [15, 28, 50, 100])
-              ActionChip(label: Text('${currency == "CNY" ? "¥" : currency}$n'),
-                onPressed: () => amount.text = n.toString())]),
-            _choices(type == TransactionType.transfer ? '转出账户' : '账户', [
-              for (final a in accounts) ChoiceChip(label: Text(a.name), selected: a.id == account,
-                onSelected: (_) => setState(() {
-                  account = a.id;
-                  if (destination == account) destination = null;
-                }))]),
-            if (type == TransactionType.transfer)
-              _choices('转入账户', [for (final a in accounts.where((a) => a.id != account))
-                ChoiceChip(label: Text(a.name), selected: a.id == destination,
-                  onSelected: (_) => setState(() => destination = a.id))])
-            else
-              _choices('分类', [for (final c in categories) ChoiceChip(
-                avatar: Icon(lumiIconForKey(c.iconKey), size: 17),
-                label: Text(c.isFood ? '${c.name} · 饮食' : c.name), selected: c.id == category,
-                onSelected: (_) => setState(() => category = c.id))]),
-            Wrap(spacing: 8, children: [
-              ActionChip(avatar: const Icon(Icons.calendar_today, size: 16),
-                label: Text('${date.year}/${date.month}/${date.day}'), onPressed: _pickDate),
-              ActionChip(avatar: const Icon(Icons.schedule, size: 16),
-                label: Text(TimeOfDay.fromDateTime(date).format(context)), onPressed: _pickTime)]),
-            TextField(controller: merchant, decoration: const InputDecoration(labelText: '商户名称')),
-            TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: '备注')),
-            if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 16), FilledButton(onPressed: busy ? null : _save, child: const Text('保存')),
-            if (widget.existing != null) TextButton(onPressed: busy ? null : _delete, child: const Text('删除交易')),
+          child: Column(children: [
+            Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 12), children: [
+              Row(children: [Expanded(child: Text(widget.existing == null ? '记一笔' : '编辑交易',
+                style: Theme.of(context).textTheme.titleLarge)),
+                IconButton(tooltip: '关闭', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+              SegmentedButton<TransactionType>(segments: const [
+                ButtonSegment(value: TransactionType.expense, label: Text('支出')),
+                ButtonSegment(value: TransactionType.income, label: Text('收入')),
+                ButtonSegment(value: TransactionType.transfer, label: Text('转账')),
+              ], selected: {type}, onSelectionChanged: (s) => _changeType(s.first)),
+              TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, fontFeatures: lumiFigures),
+                decoration: InputDecoration(labelText: '金额', prefixText: currency == 'CNY' ? '¥ ' : '$currency ')),
+              Wrap(spacing: 6, children: [for (final n in [15, 28, 50, 100])
+                ActionChip(label: Text('${currency == "CNY" ? "¥" : currency}$n'),
+                  onPressed: () => amount.text = n.toString())]),
+              _choices(type == TransactionType.transfer ? '转出账户' : '账户', [
+                for (final a in accounts) ChoiceChip(label: Text(a.name), selected: a.id == account,
+                  onSelected: (_) => setState(() {
+                    account = a.id;
+                    if (destination == account) destination = null;
+                  }))]),
+              if (type == TransactionType.transfer)
+                _choices('转入账户', [for (final a in accounts.where((a) => a.id != account))
+                  ChoiceChip(label: Text(a.name), selected: a.id == destination,
+                    onSelected: (_) => setState(() => destination = a.id))])
+              else
+                _choices('分类', [for (final c in categories) ChoiceChip(
+                  avatar: Icon(lumiIconForKey(c.iconKey), size: 17),
+                  label: Text(c.isFood ? '${c.name} · 饮食' : c.name), selected: c.id == category,
+                  onSelected: (_) => setState(() => category = c.id))]),
+              Wrap(spacing: 8, children: [
+                ActionChip(avatar: const Icon(Icons.calendar_today, size: 16),
+                  label: Text('${date.year}/${date.month}/${date.day}'), onPressed: _pickDate),
+                ActionChip(avatar: const Icon(Icons.schedule, size: 16),
+                  label: Text(TimeOfDay.fromDateTime(date).format(context)), onPressed: _pickTime)]),
+              TextField(controller: merchant, decoration: const InputDecoration(labelText: '商户名称')),
+              TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: '备注')),
+            ])),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+                  const SizedBox(height: 6),
+                  FilledButton(onPressed: busy ? null : _save, child: const Text('保存')),
+                  if (widget.existing != null)
+                    TextButton(onPressed: busy ? null : _delete, child: const Text('删除交易')),
+                ],
+              ),
+            ),
           ])))));
   }
 }

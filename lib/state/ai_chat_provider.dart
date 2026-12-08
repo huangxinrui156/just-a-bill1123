@@ -27,6 +27,11 @@ class AiChatProvider extends ChangeNotifier {
     _attachments.removeWhere((a)=>a.id==id);
     notifyListeners();
   }
+  void clearMessages(){
+    _messages.clear();
+    _attachments.clear();
+    notifyListeners();
+  }
 
   Future<void> sendMessage(String text) async {
     if(_sending || (text.trim().isEmpty && _attachments.isEmpty)) return;

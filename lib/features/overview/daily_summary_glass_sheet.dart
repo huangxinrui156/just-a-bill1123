@@ -34,8 +34,13 @@ class DailySummaryGlassSheet extends StatelessWidget {
             LumiGlassSurface(radius: 22, tint: const Color(0xC6FFF2DF),
               child: InkWell(onTap: onFood, child: Padding(padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [const Text('🍜  当日饮食支出'), const Spacer(),
-                    Text('${(share * 100).round()}%', style: const TextStyle(fontFeatures: lumiFigures))]),
+                  Row(children: [
+                    const Text('🍜', style: TextStyle(fontSize: 15)),
+                    const SizedBox(width: 6),
+                    const Text('当日饮食支出', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: lumiInk)),
+                    const Spacer(),
+                    Text('${(share * 100).round()}%', style: const TextStyle(fontFeatures: lumiFigures)),
+                  ]),
                   LumiMoney(summary.foodExpense, size: 34), const SizedBox(height: 9),
                   ClipPath(clipper: const NotchedTicketClipper(radius: 8, notch: 4, dividerFraction: .5),
                     child: SizedBox(height: 21, width: double.infinity, child: Stack(fit: StackFit.expand,

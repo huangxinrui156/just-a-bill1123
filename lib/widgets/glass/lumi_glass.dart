@@ -19,13 +19,13 @@ class LumiGlassSurface extends StatelessWidget {
     const settings = LiquidGlassSettings(frost: 10, highlight: .65, contourStrength: .43);
     final fake = kIsWeb || disableShaders || defaultTargetPlatform != TargetPlatform.android ||
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
-    return BackdropGroup(child: LiquidGlassLayer(fake: fake, useBackdropGroup: true,
+    return LiquidGlassLayer(fake: fake, useBackdropGroup: true,
       settings: settings, child: LiquidGlass(shape: shape, child: DecoratedBox(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius),
           border: Border.all(color: const Color(0x60FFFFFF)),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [Color.alphaBlend(const Color(0x22FFFFFF), tint), tint])),
-        child: Padding(padding: padding, child: child)))));
+        child: Padding(padding: padding, child: child))));
   }
 }
 
