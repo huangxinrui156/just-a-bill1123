@@ -1,12 +1,47 @@
-# 琉璃账本 (LumiLedger) 工程交接与架构文档
+# 琉璃账本（LumiLedger）工程交接文档
 
-> **文档生成时间**：2026-12-08  
-> **当前版本**：`1.2.0+3`（一期完整交付 + 二期 Cloudflare 0 成本云端同步 & 远程 MCP Server 版）  
-> **项目根目录**：`d:\wonderful thing\jizhang`  
-> **GitHub 仓库**：https://github.com/huangxinrui156/just-a-bill1123 （`main` 分支）  
-> **最新 Release**：https://github.com/huangxinrui156/just-a-bill1123/releases/tag/v1.1.0 （本地已产出 `v1.2.0` APK）
+## v1.2.1 接手指南
+
+更新于 2026-12-12。客户端版本为 `1.2.1+4`，基于 `1.2.0+3`。代码见 [PR #1](https://github.com/huangxinrui156/just-a-bill1123/pull/1)，测试对应提交 [6e0d417](https://github.com/huangxinrui156/just-a-bill1123/commit/6e0d417b37b989a2799e90e3ca7b96467d579d6f)。
+
+**下一步先验证 Android 覆盖升级。** 交接时 PR 尚未合并，未生成或发布新版 APK。本次没有修改 Workers、D1 表结构或本地 SQLite 表结构，升级客户端无需重新部署后端。实际发布状态见 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases)。
+
+### 代码改动与维护要点
+
+| 场景 | 实现位置 | 后续修改时要保留的行为 |
+| --- | --- | --- |
+| 余额校准 | [账本仓库](lib/data/repositories/ledger_repository.dart)、[演示数据](lib/data/demo_seeder.dart) | 校准时记录演示交易的净影响。清理和首次上传共用 `adjustmentFor`，只撤销校准之后的演示变动，保留真实收支。 |
+| 同步时继续记账 | [云同步服务](lib/data/sync/cloud_sync_service.dart) | 在同一事务读取队列和首次上传快照。合并响应时保护待提交交易的新旧关联账户和转账双方。队列未清空时暂缓推进拉取游标，下一轮重新取回跳过的数据。 |
+| 自动重试与冲突 | [账本状态](lib/state/ledger_provider.dart) | 自动同步期间写入会安排下一轮同步。离线或服务端临时失败时，重试间隔从 5 秒翻倍到最多 160 秒。部分操作被拒绝时仍刷新已写入的数据，并保留冲突记录。 |
+| 配置迁移 | [安全存储](lib/data/storage/settings_store.dart)、[设置页](lib/features/settings/settings_page.dart) | 首次读取旧 AI 和云同步配置时，写入安全存储并回读核对，再移除旧偏好设置。读取失败时仍可使用本地账本。Android 备份和换机迁移排除了偏好设置，换机需重新填写密钥。 |
+
+### 已完成的验证
+
+在 Flutter 3.50.2、Dart 3.14.2 下，静态分析无问题，全部 30 项测试通过。其中 [7 项新增回归测试](test/maintenance_test.dart) 覆盖校准、配置迁移、同步中转账和补同步、部分冲突、删除、改账及离线退避。云端请求与安全存储均使用模拟实现，尚未验证真实设备密钥库或线上 D1。
+
+在仓库根目录执行以下命令。合并前请先切换到 `fix/v1.2.1`。
+
+```bash
+flutter pub get
+flutter analyze --no-pub
+flutter test --no-pub test/maintenance_test.dart
+flutter test --no-pub
+```
+
+### 发布前检查清单
+
+- [ ] 在原打包环境运行 `flutter doctor -v`，确认 Android 工具链可用，再执行 `flutter build apk --release --no-pub`。产物位于 `build/app/outputs/flutter-apk/app-release.apk`。
+- [ ] [Gradle 配置](android/app/build.gradle.kts) 目前使用 debug 签名。分别对旧版和新版 APK 执行 `apksigner verify --print-certs`，对比签名证书 SHA-256。不同机器的默认调试证书可能不同。若不一致，请找回原签名，避免卸载旧版导致本地账本丢失。
+- [ ] 在测试手机安装 v1.2.0，保存测试用 AI、同步和 MCP 配置，录入真实类型的测试账单。用 `adb install -r build/app/outputs/flutter-apk/app-release.apk` 覆盖升级，重启两次，核对账单、余额及配置可用性。不要将密钥或含凭证的截图提交到仓库。
+- [ ] 用独立演示账本将现金校准为 1000 元，再记 20 元真实支出。清空演示数据后应剩 980 元，重启和首次同步后仍应为 980 元。
+- [ ] 连接测试用 Workers 和 D1，开启自动同步，在弱网同步期间转账，再断网记账并恢复网络。核对转出和转入余额、交易数量与待同步队列，确认没有重复记账。
+- [ ] 验收后合并 PR，基于合并后的代码复测并发布 `v1.2.1`。发布说明应提醒用户，旧版已发生的余额偏差无法自动还原，请核对实际金额后重新校准。
 
 ---
+
+## 历史资料与架构参考
+
+以下第 1 至 7 节保留 2026-12-08 的 v1.2.0 交接记录。路径、安装包、代码行数、配置存储方式和测试数量均为当时的记录。v1.2.1 的差异与验证结果见上文。
 
 ## 1. 项目概览与交付状态
 
