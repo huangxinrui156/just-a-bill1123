@@ -25,6 +25,47 @@ Future<void> _pumpAppAtSize(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  testWidgets('summary header responds before release and only once per drag', (tester) async {
+    await _pumpAppAtSize(tester, const Size(390, 844));
+    final header = find.byKey(const ValueKey('summary-handle'));
+    final food = find.text('当日饮食支出');
+    final rect = tester.getRect(header);
+    final finger = await tester.startGesture(rect.centerLeft + const Offset(32, 4));
+    await finger.moveBy(const Offset(0, 14));
+    await tester.pumpAndSettle();
+    expect(food, findsNothing);
+    await finger.moveBy(const Offset(0, -35));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(food, findsNothing);
+    await tester.timedDrag(header, const Offset(0, -22), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(food, findsOneWidget);
+    await tester.timedDragFrom(
+      tester.getRect(header).topCenter + const Offset(0, 9),
+      const Offset(0, 24),
+      const Duration(milliseconds: 800),
+    );
+    await tester.pumpAndSettle();
+    expect(food, findsNothing);
+  });
+
+  testWidgets('dragging from today button keeps date, tapping still jumps', (tester) async {
+    await _pumpAppAtSize(tester, const Size(360, 800));
+    final ledger = tester.widget<LumiLedgerApp>(find.byType(LumiLedgerApp)).ledgerProvider;
+    ledger.selectDate(DateTime.now().subtract(const Duration(days: 2)));
+    await tester.pumpAndSettle();
+    final today = find.text('回到今天');
+    await tester.timedDrag(today, const Offset(0, 25), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('当日总支出'), findsNothing);
+    expect(today, findsOneWidget);
+    await tester.tap(today);
+    await tester.pumpAndSettle();
+    expect(today, findsNothing);
+    expect(find.text('当日总支出'), findsNothing);
+  });
+
   testWidgets(
       '390x844 full shell smoke test across Overview collapse, food drawer, Calendar sync, Wallet safety, and AI overlay',
       (tester) async {

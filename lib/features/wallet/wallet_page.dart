@@ -190,7 +190,7 @@ class WalletPage extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(9),
                                         ),
                                         child: Icon(
-                                          lumiIconForKey(acc.iconKey),
+                                          accountIcon(acc),
                                           color: Colors.white,
                                           size: 16,
                                         ),

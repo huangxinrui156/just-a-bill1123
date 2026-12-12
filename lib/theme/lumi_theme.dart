@@ -1,3 +1,5 @@
+import 'ledger_icons.dart';
+import '../data/models/models.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,23 +128,54 @@ class LumiMoney extends StatelessWidget {
 
 String lumiWeekday(DateTime day) => '周${'一二三四五六日'[day.weekday - 1]}';
 
-IconData lumiIconForKey(String iconKey) => switch (iconKey) {
-  'food' || 'restaurant' => Icons.restaurant_rounded,
-  'coffee' || 'local_cafe' => Icons.local_cafe_rounded,
-  'eco' => Icons.eco_rounded,
-  'transport' || 'directions_transit' => Icons.directions_transit_rounded,
-  'shopping' || 'shopping_bag' => Icons.shopping_bag_rounded,
-  'entertainment' || 'sports_esports' => Icons.sports_esports_rounded,
-  'subscription' || 'subscriptions' => Icons.subscriptions_rounded,
-  'housing' || 'home' => Icons.home_rounded,
-  'salary' || 'payments' => Icons.payments_rounded,
-  'wechat' => Icons.chat_bubble_rounded,
-  'alipay' => Icons.qr_code_2_rounded,
-  'bank' || 'credit_card' => Icons.credit_card_rounded,
-  'cash' => Icons.account_balance_wallet_outlined,
-  'wallet' => Icons.account_balance_wallet_rounded,
-  'savings' => Icons.savings_rounded,
-  'transfer' => Icons.swap_horiz_rounded,
-  'category' => Icons.grid_view_rounded,
-  _ => Icons.receipt_long_rounded,
-};
+IconData transactionIcon(LedgerTransaction tx, Category? category) {
+  if (tx.type == TransactionType.transfer) return ledgerIcons['transfer']!.icon;
+  if (category == null) return lumiIconForKey(tx.type == TransactionType.income ? 'salary' : 'other');
+  return categoryIcon(category);
+}
+
+IconData categoryIcon(Category category) {
+  final key = category.iconKey;
+  if (key.startsWith('lumi:')) return lumiIconForKey(key);
+  final named = ledgerIcons.values.where((item) => item.label == category.name).firstOrNull;
+  if (named != null) return named.icon;
+  return lumiIconForKey(switch (category.name) {
+    '奶茶零食' => 'tea',
+    '日用百货' => 'daily',
+    '医疗健康' => 'medicine',
+    '兼职理财' => 'interest',
+    '红包退款' => 'gift',
+    _ => key,
+  });
+}
+
+IconData accountIcon(Account account) {
+  final name = account.name;
+  if (name.contains('余额宝')) return lumiIconForKey('yuebao');
+  if (name.toLowerCase().contains('apple')) return lumiIconForKey('apple');
+  if (account.type == AccountType.cash) return lumiIconForKey('cash');
+  if (account.type == AccountType.bankCard) {
+    if (name.contains('农商')) return lumiIconForKey('rural');
+    if (name.contains('招行') || name.contains('招商')) return lumiIconForKey('cmb');
+    if (name.contains('建行') || name.contains('建设银行')) return lumiIconForKey('ccb');
+    return lumiIconForKey('bank');
+  }
+  return lumiIconForKey(account.iconKey);
+}
+
+IconData lumiIconForKey(String iconKey) {
+  final key = switch (iconKey) {
+    'food' || 'restaurant' => 'lunch',
+    'local_cafe' => 'coffee',
+    'eco' => 'fruit',
+    'transport' || 'directions_transit' => 'bus',
+    'shopping_bag' => 'shopping',
+    'entertainment' || 'sports_esports' => 'game',
+    'subscription' || 'subscriptions' => 'software',
+    'housing' || 'home' => 'dorm',
+    'payments' => 'salary',
+    'credit_card' => 'bank',
+    _ => iconKey.replaceFirst(RegExp(r'^lumi:'), ''),
+  };
+  return ledgerIcons[key]?.icon ?? (key == 'category' ? Icons.grid_view_rounded : Icons.receipt_long_rounded);
+}

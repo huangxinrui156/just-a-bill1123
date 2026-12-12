@@ -4,7 +4,7 @@
 
 更新于 2026-12-12。客户端版本为 `1.2.1+4`，基于 `1.2.0+3`。代码见 [PR #1](https://github.com/huangxinrui156/just-a-bill1123/pull/1)，测试对应提交 [6e0d417](https://github.com/huangxinrui156/just-a-bill1123/commit/6e0d417b37b989a2799e90e3ca7b96467d579d6f)。
 
-**下一步先验证 Android 覆盖升级。** 交接时 PR 尚未合并，未生成或发布新版 APK。本次没有修改 Workers、D1 表结构或本地 SQLite 表结构，升级客户端无需重新部署后端。实际发布状态见 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases)。
+**下一步在测试手机验证 Android 覆盖升级。** 本地已生成包含扁平图标与手势改动的候选包 `release/LumiLedger-v1.2.1-icons.apk`，尚未发布。本次没有修改 Workers、D1 表结构或本地 SQLite 表结构，升级客户端无需重新部署后端。实际发布状态见 [Releases](https://github.com/huangxinrui156/just-a-bill1123/releases)。
 
 ### 代码改动与维护要点
 
@@ -28,14 +28,27 @@ flutter test --no-pub test/maintenance_test.dart
 flutter test --no-pub
 ```
 
+### 图标和概览交互（2026-12-12）
+
+- 64 个图标的 SVG 和审稿页在 `design/lumi-icons/`。应用使用 `assets/LumiIcons.ttf`，编码映射见 `lib/theme/ledger_icons.dart`。设置中可点消费分类左侧图标切换。手动选择以 `lumi:` 前缀保存，自动匹配沿用原分类数据。
+- 概览顶部整行上下拖动 12 逻辑像素即可切换，每次手势只响应一次。测试覆盖慢拉、反向移动、从「回到今天」起拖和轻点。
+- 静态分析通过，32 项 Flutter 测试通过。新候选包 SHA-256 为 `0ef54574bdd8dd9fd8df44ee21a9f3a77261bad1b22b038added1e6c48c18cd8`，签名与 v1.2.0 一致，已核验包内 64 个码位。真机验收由用户自行完成。
+
+### 早期候选包本地验收记录（72e90b5）
+
+- Flutter 分析和 30 项测试、服务端类型检查和 7 项测试均通过。候选 APK 的 SHA-256 为 `21a61b0c46294148e9bbdc4eade1935ac611abe80fa4fd6aedb33bc6e6df0dec`。
+- 本地旧包与 GitHub v1.2.0 发布附件的 SHA-256 一致。两版包名均为 `com.lumiledger.lumi_ledger`，最低 API 24，versionCode 从 3 升至 4。两版证书 SHA-256 均为 `828a8661d3e81d083386e27f6122888bf61f2c1f5eab84e8bc581e407712a8c1`。
+- 临时联调使用 Flutter 内存账本、本仓库 Worker 与 Miniflare 本地 D1。校准 1000 元、支出 20 元、清理演示数据、重新初始化仓库并同步两次后，两端余额均为 980 元，仅一笔交易。同步中转账 25 元到余额 50 元的账户，模拟服务端处理后丢失回包，再记 5 元支出并重试，两端余额为 950 和 75 元，共三笔交易，队列已清空。
+- ADB 未检测到设备。仍需验证 Android SQLite 持久化、密钥库迁移和独立测试环境的网络恢复。
+
 ### 发布前检查清单
 
-- [ ] 在原打包环境运行 `flutter doctor -v`，确认 Android 工具链可用，再执行 `flutter build apk --release --no-pub`。产物位于 `build/app/outputs/flutter-apk/app-release.apk`。
-- [ ] [Gradle 配置](android/app/build.gradle.kts) 目前使用 debug 签名。分别对旧版和新版 APK 执行 `apksigner verify --print-certs`，对比签名证书 SHA-256。不同机器的默认调试证书可能不同。若不一致，请找回原签名，避免卸载旧版导致本地账本丢失。
+- [x] 在原打包环境运行 `flutter doctor -v`，确认 Android 工具链可用，再执行 `flutter build apk --release --no-pub`。产物位于 `build/app/outputs/flutter-apk/app-release.apk`。
+- [x] [Gradle 配置](android/app/build.gradle.kts) 目前使用 debug 签名。分别对旧版和新版 APK 执行 `apksigner verify --print-certs`，对比签名证书 SHA-256。不同机器的默认调试证书可能不同。若不一致，请找回原签名，避免卸载旧版导致本地账本丢失。
 - [ ] 在测试手机安装 v1.2.0，保存测试用 AI、同步和 MCP 配置，录入真实类型的测试账单。用 `adb install -r build/app/outputs/flutter-apk/app-release.apk` 覆盖升级，重启两次，核对账单、余额及配置可用性。不要将密钥或含凭证的截图提交到仓库。
 - [ ] 用独立演示账本将现金校准为 1000 元，再记 20 元真实支出。清空演示数据后应剩 980 元，重启和首次同步后仍应为 980 元。
 - [ ] 连接测试用 Workers 和 D1，开启自动同步，在弱网同步期间转账，再断网记账并恢复网络。核对转出和转入余额、交易数量与待同步队列，确认没有重复记账。
-- [ ] 验收后合并 PR，基于合并后的代码复测并发布 `v1.2.1`。发布说明应提醒用户，旧版已发生的余额偏差无法自动还原，请核对实际金额后重新校准。
+- [ ] 验收后基于合并后的代码复测并发布 `v1.2.1`。发布说明应提醒用户，旧版已发生的余额偏差无法自动还原，请核对实际金额后重新校准。
 
 ---
 

@@ -171,7 +171,7 @@ class _EditorState extends State<TransactionEditorSheet> {
                     onSelected: (_) => setState(() => destination = a.id))])
               else
                 _choices('分类', [for (final c in categories) ChoiceChip(
-                  avatar: Icon(lumiIconForKey(c.iconKey), size: 17,
+                  avatar: Icon(categoryIcon(c), size: 17,
                     color: c.id == category ? lumiOverviewAccent : lumiInk),
                   label: Text(c.isFood ? '${c.name} · 饮食' : c.name), selected: c.id == category,
                   showCheckmark: false,

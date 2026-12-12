@@ -255,7 +255,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                           color: theme.accentColor.withValues(alpha: .14),
                                           borderRadius: BorderRadius.circular(11),
                                         ),
-                                        child: Icon(theme.icon, color: theme.accentColor, size: 20),
+                                        child: Icon(transactionIcon(tx, cat), color: theme.accentColor, size: 20),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
