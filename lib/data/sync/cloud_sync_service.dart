@@ -180,32 +180,20 @@ class CloudSyncService {
     }
   }
 
-  Future<CloudSyncOutcome> sync(CloudSyncSettings settings) async {
-    final baseUrl = settings.normalizedServerUrl;
-    final token = settings.syncToken.trim();
-    if (!settings.enabled || baseUrl.isEmpty || token.isEmpty) {
-      return CloudSyncOutcome(
-        ok: false,
-        serverSeq: 0,
-        syncedAt: _clock(),
-        pendingCount: await pendingOpCount(),
-        message: '云端同步未开启或配置不完整',
-      );
-    }
-
-    final deviceId = await _getOrCreateDeviceId();
-    final meta = await storage.metadata();
+  Future<(int, List<SyncOp>, Map<String, dynamic>?)> _snapshot(
+    LedgerStorageExecutor tx,
+  ) async {
+    final meta = await tx.metadata();
     final sinceSeq = int.tryParse(meta[_metaLastSeq] ?? '0') ?? 0;
     final bootstrapped = meta[_metaBootstrapped] == 'true';
-    final ops = await storage.pendingSyncOps();
-    List<String> bootstrapCoveredOpIds = const [];
+    final ops = await tx.pendingSyncOps();
 
     Map<String, dynamic>? bootstrap;
     if (!bootstrapped) {
-      final allAccounts = await storage.getAccounts(includeDeleted: true);
-      final allCategories = await storage.getCategories(includeDeleted: true);
-      final allTransactions = await storage.getTransactions(includeDeleted: true);
-      final allGoals = await storage.getGoals(includeDeleted: true);
+      final allAccounts = await tx.getAccounts(includeDeleted: true);
+      final allCategories = await tx.getCategories(includeDeleted: true);
+      final allTransactions = await tx.getTransactions(includeDeleted: true);
+      final allGoals = await tx.getGoals(includeDeleted: true);
 
       final realTransactions = allTransactions.where((t) => t.source != 'seed').toList();
       final realGoals = allGoals
@@ -228,11 +216,8 @@ class CloudSyncService {
 
       final accountsJson = <Map<String, dynamic>>[];
       for (final a in allAccounts) {
-        if (!a.isSeed) {
-          accountsJson.add(a.toJson());
-        } else if (keepAccountIds.contains(a.id)) {
-          final base = (opening[a.id] as num?)?.toDouble() ?? 0.0;
-          final adjustment = addMoney(base, seedEffects[a.id] ?? 0.0);
+        if (!a.isSeed || keepAccountIds.contains(a.id)) {
+          final adjustment = DemoSeeder.adjustmentFor(meta, a, opening, seedEffects);
           final realBalance = addMoney(a.balance, -adjustment);
           accountsJson.add(
             a.copyWith(isSeed: false, balance: realBalance, syncStatus: 'local').toJson(),
@@ -264,12 +249,28 @@ class CloudSyncService {
           'transactions': transactionsJson,
           'savingsGoals': goalsJson,
         };
-        // Initial bootstrap already represents the exact local snapshot; do not replay prior ops on top.
-        bootstrapCoveredOpIds = ops.map((o) => o.opId).toList();
       }
     }
+    return (sinceSeq, ops, bootstrap);
+  }
 
-    final opsToSend = bootstrap != null ? const <SyncOp>[] : ops;
+  Future<CloudSyncOutcome> sync(CloudSyncSettings settings) async {
+    final baseUrl = settings.normalizedServerUrl;
+    final token = settings.syncToken.trim();
+    if (!settings.enabled || baseUrl.isEmpty || token.isEmpty) {
+      return CloudSyncOutcome(
+        ok: false,
+        serverSeq: 0,
+        syncedAt: _clock(),
+        pendingCount: await pendingOpCount(),
+        message: '云端同步未开启或配置不完整',
+      );
+    }
+
+    final deviceId = await _getOrCreateDeviceId();
+    // Capture the queue and bootstrap records in the same database snapshot.
+    final (sinceSeq, ops, bootstrap) = await storage.runInTransaction(_snapshot);
+    final opsToSend = bootstrap == null ? ops : const <SyncOp>[];
 
     late final http.Response res;
     try {
@@ -374,11 +375,11 @@ class CloudSyncService {
     var totalConflictCount = 0;
 
     await storage.runInTransaction((tx) async {
-      // Only clear bootstrapCoveredOpIds when the server actually confirmed bootstrapApplied == true.
+      // Only acknowledge writes captured by the confirmed initial snapshot.
       final toRemove = <String>{
         ...acked,
         ...rejectedIds,
-        if (bootstrapApplied) ...bootstrapCoveredOpIds,
+        if (bootstrap != null && bootstrapApplied) ...ops.map((op) => op.opId),
       };
       await tx.deleteSyncOps(toRemove.toList());
 
@@ -418,13 +419,20 @@ class CloudSyncService {
       final dirtyIds = <String>{};
       for (final op in remainingOps) {
         final p = op.payload;
-        for (final key in ['id', 'accountId', 'goalId']) {
+        for (final key in [
+          'id', 'accountId', 'toAccountId', 'fromAccountId', 'goalId',
+          'previousAccountId', 'previousToAccountId',
+        ]) {
           final v = p[key];
           if (v is String) dirtyIds.add(v);
         }
         for (final nested in ['account', 'category', 'transaction', 'goal']) {
           final obj = p[nested];
-          if (obj is Map && obj['id'] is String) dirtyIds.add(obj['id'] as String);
+          if (obj is! Map) continue;
+          for (final key in ['id', 'accountId', 'toAccountId']) {
+            final value = obj[key];
+            if (value is String) dirtyIds.add(value);
+          }
         }
       }
 
@@ -458,7 +466,8 @@ class CloudSyncService {
         }
       }
 
-      await tx.setMeta(_metaLastSeq, '$nextSeq');
+      // Re-fetch skipped rows after pending writes settle, even on rejection.
+      if (remainingOps.isEmpty) await tx.setMeta(_metaLastSeq, '$nextSeq');
       await tx.setMeta(_metaLastAt, formatIsoWithTimeZone(now));
       if (bootstrap == null || bootstrapApplied) {
         await tx.setMeta(_metaBootstrapped, 'true');

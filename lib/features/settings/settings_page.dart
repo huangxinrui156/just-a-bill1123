@@ -1,3 +1,4 @@
+import '../../theme/ledger_icons.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:lumi_ledger/ai/openai_ai_service.dart';
@@ -79,8 +80,22 @@ class _SettingsPageState extends State<SettingsPage> {
     autoSync: _autoSync,
   );
 
+  Future<bool> _trySave(Future<void> Function() save) async {
+    try {
+      await save();
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法保存到安全存储，请解锁设备后重试')),
+        );
+      }
+      return false;
+    }
+  }
+
   Future<void> _saveCloud() async {
-    await context.read<LedgerProvider>().saveCloudSyncSettings(_draftCloudSettings());
+    if (!await _trySave(() => context.read<LedgerProvider>().saveCloudSyncSettings(_draftCloudSettings()))) return;
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('云同步与 MCP 配置已保存')));
     }
@@ -103,7 +118,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _syncNow() async {
     final ledger = context.read<LedgerProvider>();
-    await ledger.saveCloudSyncSettings(_draftCloudSettings());
+    if (!await _trySave(() => ledger.saveCloudSyncSettings(_draftCloudSettings()))) return;
     final out = await ledger.syncNow(silent: false);
     if (mounted) {
       setState(() {
@@ -129,7 +144,7 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   Future<void> _saveAi() async {
-    await context.read<LedgerProvider>().saveAiSettings(_draftSettings());
+    if (!await _trySave(() => context.read<LedgerProvider>().saveAiSettings(_draftSettings()))) return;
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI 配置已保存')));
     }
@@ -161,12 +176,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _addCategory(BuildContext context) async {
     final nameCtrl = TextEditingController();
+    String? selectedIcon;
     var isFood = true;
     var isIncome = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          scrollable: true,
           title: const Text('新增分类'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -174,6 +191,19 @@ class _SettingsPageState extends State<SettingsPage> {
               TextField(
                 controller: nameCtrl,
                 decoration: const InputDecoration(labelText: '分类名称'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(selectedIcon == null ? Icons.auto_awesome_rounded
+                    : ledgerIcons[selectedIcon]!.icon, color: lumiOverviewAccent),
+                title: Text(ledgerIcons[selectedIcon]?.label ?? '自动匹配图标'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () async {
+                  final key = await _pickLedgerIcon(ctx);
+                  if (key != null && ctx.mounted) {
+                    setLocal(() => selectedIcon = key.isEmpty ? null : key);
+                  }
+                },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -208,7 +238,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     name: name,
                     isFood: isFood,
                     isIncome: isIncome,
-                    iconKey: isIncome ? 'salary' : (isFood ? 'food' : 'category'),
+                    iconKey: selectedIcon != null ? 'lumi:$selectedIcon' : isIncome ? 'salary' : (isFood ? 'food' : 'category'),
                     themeKey: isIncome ? 'salary' : (isFood ? 'food' : 'other'),
                     sortOrder: 99,
                   ),
@@ -391,20 +421,36 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                     const Text(
-                      '开启「饮食」开关的分类会自动汇总至概览页第一行「当日饮食支出」大卡。',
+                      '点击左侧图标可更换样式。开启右侧开关，将该分类计入当日饮食支出。',
                       style: TextStyle(fontSize: 12, color: Color(0xFF6B6560)),
                     ),
                     const SizedBox(height: 8),
                     for (final c in ledger.categories.where((c) => !c.isIncome))
-                      SwitchListTile(
+                      ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        secondary: Icon(lumiIconForKey(c.iconKey), color: Color(c.colorHex)),
+                        leading: IconButton(
+                          tooltip: '更换图标',
+                          icon: Icon(categoryIcon(c), color: Color(c.colorHex)),
+                          onPressed: () async {
+                            final key = await _pickLedgerIcon(context);
+                            if (key == null || !context.mounted) return;
+                            final fallback = DefaultCategories.all().where((item) => item.id == c.id).firstOrNull?.iconKey;
+                            await ledger.saveCategory(c.copyWith(iconKey: key.isEmpty
+                                ? fallback ?? (c.isFood ? 'food' : 'category')
+                                : 'lumi:$key'));
+                          },
+                        ),
                         title: Text(c.name),
                         subtitle: Text(c.isFood ? '计入饮食支出' : '计入其他支出', style: const TextStyle(fontSize: 11)),
-                        value: c.isFood,
-                        onChanged: (v) => ledger.saveCategory(
-                          c.copyWith(isFood: v, themeKey: v ? 'food' : c.themeKey),
+                        onTap: () => ledger.saveCategory(
+                          c.copyWith(isFood: !c.isFood, themeKey: !c.isFood ? 'food' : c.themeKey),
+                        ),
+                        trailing: Switch(
+                          value: c.isFood,
+                          onChanged: (v) => ledger.saveCategory(
+                            c.copyWith(isFood: v, themeKey: v ? 'food' : c.themeKey),
+                          ),
                         ),
                       ),
                   ],
@@ -702,4 +748,42 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
+
+Future<String?> _pickLedgerIcon(BuildContext context) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(ctx).height * .65,
+        child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.auto_awesome_rounded),
+            title: const Text('自动匹配图标'),
+            onTap: () => Navigator.pop(ctx, ''),
+          ),
+          Expanded(
+            child: GridView.extent(
+              maxCrossAxisExtent: 92,
+              mainAxisExtent: 76,
+              padding: const EdgeInsets.all(8),
+              children: [
+                for (final entry in ledgerIcons.entries)
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx, entry.key),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(entry.value.icon, size: 25, color: lumiOverviewAccent),
+                      const SizedBox(height: 5),
+                      Text(entry.value.label, maxLines: 1, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
 }

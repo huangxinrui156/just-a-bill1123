@@ -258,7 +258,7 @@ class _FanTicketDeckState extends State<FanTicketDeck> {
                             BoxShadow(color: Colors.black12, blurRadius: 7, offset: Offset(0, 3)),
                           ],
                         ),
-                        child: Icon(theme.icon, color: Colors.white, size: 25),
+                        child: Icon(transactionIcon(t, category), color: Colors.white, size: 25),
                       ),
                       const SizedBox(height: 8),
                       Text(

@@ -76,7 +76,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                     child: SizedBox(height: 78, child: NotchedTicketCard(theme: theme, horizontal: true,
                       onTap: () => showTransactionEditorSheet(context, existing: t),
                       top: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(children: [Icon(theme.icon, color: theme.accentColor),
+                        child: Row(children: [Icon(transactionIcon(t, c), color: theme.accentColor),
                           const SizedBox(width: 8), Expanded(child: Column(
                             mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start,
                             children: [Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),

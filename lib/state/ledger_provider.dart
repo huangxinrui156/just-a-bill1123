@@ -1,7 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/foundation.dart' hide Category;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../data/storage/settings_store.dart';
 import '../data/models/models.dart';
 import '../data/repositories/ledger_repository.dart';
 import '../data/repositories/ledger_snapshot.dart';
@@ -45,6 +44,9 @@ class LedgerProvider extends ChangeNotifier {
   List<SyncConflictItem> get syncConflicts=>_syncConflicts;
   bool _syncInFlight=false;
   Timer? _autoSyncTimer;
+  bool _syncRequested = false;
+  bool _disposed = false;
+  int _retrySeconds = 5;
   List<Account> get accounts=>_data.accounts;
   List<Category> get categories=>_data.categories;
   List<SavingsGoal> get goals=>_data.goals;
@@ -88,11 +90,21 @@ class LedgerProvider extends ChangeNotifier {
 
   Future<void> init()=>_write(() async {
     await repository.init();
-    final prefs=await SharedPreferences.getInstance();
-    final raw=prefs.getString('lumi_ai_settings');
-    if(raw!=null) _settings=AiSettings.fromJson(jsonDecode(raw) as Map<String,dynamic>);
-    final cloudRaw=prefs.getString('lumi_cloud_sync_settings');
-    if(cloudRaw!=null) _cloudSettings=CloudSyncSettings.fromJson(jsonDecode(cloudRaw) as Map<String,dynamic>);
+    for (final key in [SettingsStore.ai, SettingsStore.cloud]) {
+      try {
+        final data = await SettingsStore.read(key);
+        if (data == null) continue;
+        if (key == SettingsStore.ai) {
+          _settings = AiSettings.fromJson(data);
+        } else {
+          _cloudSettings = CloudSyncSettings.fromJson(data);
+        }
+      } catch (_) {
+        // A locked keystore must not block access to the local ledger.
+        _syncPhase = CloudSyncPhase.error;
+        _lastSyncError = '无法读取安全配置，请解锁设备后重启应用';
+      }
+    }
     _lastSyncedAt=await _syncService.lastSyncedAt();
     _pendingSyncOps=await _syncService.pendingOpCount();
     _syncConflicts=List.unmodifiable(await _syncService.loadConflicts());
@@ -111,7 +123,11 @@ class LedgerProvider extends ChangeNotifier {
   }
 
   void _scheduleAutoSync() {
-    if (!_cloudSettings.isReady || !_cloudSettings.autoSync) return;
+    if (_disposed || !_cloudSettings.isReady || !_cloudSettings.autoSync) return;
+    if (_syncInFlight) {
+      _syncRequested = true;
+      return;
+    }
     _autoSyncTimer?.cancel();
     _autoSyncTimer = Timer(const Duration(milliseconds: 1200), () {
       syncNow(silent: true);
@@ -119,20 +135,19 @@ class LedgerProvider extends ChangeNotifier {
   }
 
   Future<void> saveAiSettings(AiSettings settings) async {
-    final prefs=await SharedPreferences.getInstance();
-    if(!await prefs.setString('lumi_ai_settings',jsonEncode(settings.toJson()))) throw StateError('AI 设置保存失败');
+    await SettingsStore.save(SettingsStore.ai, settings.toJson());
     _settings=settings;
     notifyListeners();
   }
 
   Future<void> saveCloudSyncSettings(CloudSyncSettings settings) async {
-    final prefs=await SharedPreferences.getInstance();
-    if(!await prefs.setString('lumi_cloud_sync_settings',jsonEncode(settings.toJson()))) {
-      throw StateError('云同步设置保存失败');
-    }
+    await SettingsStore.save(SettingsStore.cloud, settings.toJson());
     _cloudSettings=settings;
-    if (!settings.enabled) {
+    if (!settings.enabled || !settings.autoSync) {
+      _syncRequested = false;
       _autoSyncTimer?.cancel();
+    }
+    if (!settings.enabled) {
       _syncPhase=CloudSyncPhase.idle;
       _lastSyncError=null;
     }
@@ -161,20 +176,27 @@ class LedgerProvider extends ChangeNotifier {
         message: '请先开启云同步并填写地址与密钥',
       );
     }
+    _autoSyncTimer?.cancel();
     _syncInFlight = true;
+    var retryOffline = false;
     _syncPhase = CloudSyncPhase.syncing;
     if (!silent) _lastSyncError = null;
     notifyListeners();
     try {
       final outcome = await _syncService.sync(_cloudSettings);
-      _pendingSyncOps = outcome.pendingCount;
+      if (_disposed) return outcome;
+      retryOffline = outcome.offline;
+      if (!retryOffline) _retrySeconds = 5;
+      _pendingSyncOps = await _syncService.pendingOpCount();
       _syncConflicts = List.unmodifiable(await _syncService.loadConflicts());
+      if (outcome.ok || outcome.hasConflicts) {
+        _data = await repository.snapshot();
+        _derive();
+      }
       if (outcome.ok) {
         _lastSyncedAt = outcome.syncedAt;
         _lastSyncError = outcome.message;
         _syncPhase = CloudSyncPhase.success;
-        _data = await repository.snapshot();
-        _derive();
       } else {
         _syncPhase = outcome.offline ? CloudSyncPhase.offline : CloudSyncPhase.error;
         _lastSyncError = outcome.message;
@@ -192,7 +214,18 @@ class LedgerProvider extends ChangeNotifier {
       );
     } finally {
       _syncInFlight = false;
-      notifyListeners();
+      if (!_disposed) {
+        if (retryOffline && _cloudSettings.isReady && _cloudSettings.autoSync) {
+          _autoSyncTimer = Timer(Duration(seconds: _retrySeconds), () {
+            syncNow(silent: true);
+          });
+          if (_retrySeconds < 160) _retrySeconds *= 2;
+        } else if (_syncRequested) {
+          _scheduleAutoSync();
+        }
+        _syncRequested = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -218,6 +251,7 @@ class LedgerProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _autoSyncTimer?.cancel();
     if (_ownsSyncService) _syncService.dispose();
     super.dispose();
