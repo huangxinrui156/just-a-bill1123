@@ -79,8 +79,22 @@ class _SettingsPageState extends State<SettingsPage> {
     autoSync: _autoSync,
   );
 
+  Future<bool> _trySave(Future<void> Function() save) async {
+    try {
+      await save();
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法保存到安全存储，请解锁设备后重试')),
+        );
+      }
+      return false;
+    }
+  }
+
   Future<void> _saveCloud() async {
-    await context.read<LedgerProvider>().saveCloudSyncSettings(_draftCloudSettings());
+    if (!await _trySave(() => context.read<LedgerProvider>().saveCloudSyncSettings(_draftCloudSettings()))) return;
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('云同步与 MCP 配置已保存')));
     }
@@ -103,7 +117,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _syncNow() async {
     final ledger = context.read<LedgerProvider>();
-    await ledger.saveCloudSyncSettings(_draftCloudSettings());
+    if (!await _trySave(() => ledger.saveCloudSyncSettings(_draftCloudSettings()))) return;
     final out = await ledger.syncNow(silent: false);
     if (mounted) {
       setState(() {
@@ -129,7 +143,7 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   Future<void> _saveAi() async {
-    await context.read<LedgerProvider>().saveAiSettings(_draftSettings());
+    if (!await _trySave(() => context.read<LedgerProvider>().saveAiSettings(_draftSettings()))) return;
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI 配置已保存')));
     }

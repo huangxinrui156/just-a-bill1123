@@ -13,6 +13,31 @@ class DemoSeeder {
     await populate(tx);
   });
 
+  // Calibration supersedes all demo effects up to this point. Later edits
+  // to demo entries must still be reversed when clearing the demo.
+  static Future<void> markCalibration(LedgerStorageExecutor tx, String id) async {
+    final effects = <String, double>{};
+    for (final entry in await tx.getTransactions()) {
+      if (entry.source == 'seed') _accumulate(effects, entry);
+    }
+    await tx.setMeta('demo_baseline_$id', (effects[id] ?? 0.0).toString());
+  }
+
+  static double adjustmentFor(
+    Map<String, String> meta, Account account, Map<String, dynamic> opening,
+    Map<String, double> effects,
+  ) {
+    final id = account.id;
+    final effect = effects[id] ?? 0.0;
+    if (account.isSeed) {
+      return addMoney((opening[id] as num?)?.toDouble() ?? 0.0, effect);
+    }
+    // A v1.2.0 wallet already promoted by calibration has no baseline.
+    final baseline = double.tryParse(meta['demo_baseline_$id'] ?? '') ??
+        (opening.containsKey(id) ? effect : 0.0);
+    return addMoney(effect, -baseline);
+  }
+
   Future<void> clear(LedgerStorageExecutor tx) async {
     final entries=await tx.getTransactions(includeDeleted:true);
     final goals=await tx.getGoals(includeDeleted:true);
@@ -20,15 +45,18 @@ class DemoSeeder {
       for(final t in entries.where((t)=>t.source!='seed')) ...[t.accountId, ?t.toAccountId],
       for(final g in goals.where((g)=>!g.isSeed)) ?g.linkedAccountId,
     };
-    final opening=jsonDecode(await tx.getMeta('demo_openings') ?? '{}') as Map<String,dynamic>;
+    final meta = await tx.metadata();
+    final opening=jsonDecode(meta['demo_openings'] ?? '{}') as Map<String,dynamic>;
     final effects=<String,double>{};
     for(final t in entries.where((t)=>t.source=='seed' && t.deletedAt==null)){
       _accumulate(effects,t);
     }
     for(final a in await tx.getAccounts(includeDeleted:true)) {
       if (a.isSeed && !keep.contains(a.id)) continue;
-      final base=a.isSeed ? (opening[a.id] as num?)?.toDouble() ?? 0.0 : 0.0;
-      final adjustment=addMoney(base,effects[a.id] ?? 0);
+      final adjustment = adjustmentFor(meta, a, opening, effects);
+      if (meta.containsKey('demo_baseline_${a.id}')) {
+        await tx.deleteMeta('demo_baseline_${a.id}');
+      }
       if(a.isSeed || adjustment!=0){
         await tx.putAccount(a.copyWith(isSeed:false,balance:addMoney(a.balance,-adjustment),
           updatedAt:clock(),syncStatus:'local'));

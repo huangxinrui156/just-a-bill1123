@@ -132,6 +132,10 @@ class LedgerRepository {
   Future<void> calibrateAccountBalance(String accountId,double newBalance)=>
     storage.runInTransaction((tx) async {
       final acc = await _account(tx,accountId);
+      if (!newBalance.isFinite) throw ArgumentError.value(newBalance, 'newBalance');
+      if (await tx.getMeta('demo_openings') case final String raw when raw != '{}') {
+        await DemoSeeder.markCalibration(tx, acc.id);
+      }
       if (acc.isSeed) {
         // Explicit user calibration assigns an authoritative real balance and promotes the account.
         final promoted = acc.copyWith(isSeed: false, balance: newBalance, updatedAt: _clock(), syncStatus: 'local');
@@ -214,7 +218,11 @@ class LedgerRepository {
         updatedAt:_revisionAfter(old.updatedAt),syncStatus:'local');
       await tx.putTransaction(saved);
       if (old.source != 'seed') {
-        await _enqueueOp(tx, 'update_transaction', {'transaction': saved.toJson()});
+        await _enqueueOp(tx, 'update_transaction', {
+          'transaction': saved.toJson(),
+          'previousAccountId': old.accountId,
+          'previousToAccountId': ?old.toAccountId,
+        });
       }
     });
   Future<void> deleteTransaction(String id,{String? actionId,DateTime? expectedUpdatedAt})=>
@@ -226,7 +234,10 @@ class LedgerRepository {
       await tx.softDelete(LedgerTable.transactions,id);
       if (old.source != 'seed') {
         final now = formatIsoWithTimeZone(_clock());
-        await _enqueueOp(tx, 'delete_transaction', {'id': id, 'deletedAt': now, 'updatedAt': now});
+        await _enqueueOp(tx, 'delete_transaction', {
+          'id': id, 'deletedAt': now, 'updatedAt': now,
+          'accountId': old.accountId, 'toAccountId': ?old.toAccountId,
+        });
       }
     });
 
